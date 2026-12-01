@@ -1,12 +1,7 @@
 build/bin
 node_modules
 frontend/dist
-/.idea/inspectionProfiles/Project_Default.xml
-/.idea/.gitignore
-/.idea/go.imports.xml
-/.idea/modules.xml
-/.idea/vcs.xml
-/.idea/VRCFaceTracking.iml
+/.idea/*
 /temp
 /build/windows/nsis/modules.nsh
 /build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
