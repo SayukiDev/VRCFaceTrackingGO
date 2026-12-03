@@ -378,3 +378,183 @@ func TestStaleModuleIsReported(t *testing.T) {
 		t.Fatal("inactive module reported as stale")
 	}
 }
+
+// fallbackRouter starts mods with fallback switched on and returns a time
+// past the fallback timeout.
+func fallbackRouter(t *testing.T, mods ...*fakeModule) (*Router, time.Time) {
+	t.Helper()
+	r := testRouter(mods...)
+	r.SetFallbackTimeout(DefaultFallbackTimeout)
+	r.Initialize(context.Background())
+	t.Cleanup(r.Teardown)
+	return r, time.Now().Add(2 * DefaultFallbackTimeout)
+}
+
+// fallBackDue runs every fallback that is due at now and returns how many.
+func fallBackDue(r *Router, now time.Time) int {
+	due := r.checkFallback(now)
+	for _, e := range due {
+		r.fallBack(context.Background(), e)
+	}
+	return len(due)
+}
+
+func loadedIDs(r *Router) []string {
+	var ids []string
+	for _, m := range r.Modules() {
+		ids = append(ids, m.ID)
+	}
+	return ids
+}
+
+func TestFallbackWalksThePriorityListAndWraps(t *testing.T) {
+	a, b, c := &fakeModule{id: "a"}, &fakeModule{id: "b"}, &fakeModule{id: "c"}
+	r, late := fallbackRouter(t, a, b, c)
+
+	if n := fallBackDue(r, time.Now().Add(DefaultFallbackTimeout/2)); n != 0 {
+		t.Fatal("fell back before the timeout")
+	}
+	for i, want := range []string{"b", "c", "a"} {
+		if n := fallBackDue(r, late.Add(time.Duration(i)*2*DefaultFallbackTimeout)); n != 1 {
+			t.Fatalf("step %d: %d fallbacks", i, n)
+		}
+		if got := loadedIDs(r); len(got) != 1 || got[0] != want {
+			t.Fatalf("step %d: loaded %v, want %s", i, got, want)
+		}
+	}
+	if !b.instance().stopped || !c.instance().stopped {
+		t.Fatal("replaced modules must be stopped")
+	}
+}
+
+func TestFallbackKeepsModuleThatReceivesData(t *testing.T) {
+	a, b := &fakeModule{id: "a"}, &fakeModule{id: "b"}
+	r, late := fallbackRouter(t, a, b)
+	inst := a.instance()
+
+	// One change alone is not data yet, but it is too fresh to give up on.
+	inst.lastChange = late.Add(-time.Millisecond)
+	if n := fallBackDue(r, late); n != 0 {
+		t.Fatal("fell back right after a change")
+	}
+	inst.lastChange = late.Add(time.Second)
+	if n := fallBackDue(r, late.Add(time.Second)); n != 0 {
+		t.Fatal("fell back while data arrives")
+	}
+	// The data stopping later is not a reason to switch.
+	if n := fallBackDue(r, late.Add(time.Hour)); n != 0 {
+		t.Fatal("fell back after data had arrived")
+	}
+	if got := loadedIDs(r); len(got) != 1 || got[0] != "a" {
+		t.Fatalf("loaded %v", got)
+	}
+}
+
+func TestFallbackIgnoresASingleChange(t *testing.T) {
+	a, b := &fakeModule{id: "a"}, &fakeModule{id: "b"}
+	r, late := fallbackRouter(t, a, b)
+	a.instance().lastChange = time.Now().Add(time.Second)
+
+	if n := fallBackDue(r, late); n != 1 {
+		t.Fatal("a module that only set its idle values was kept")
+	}
+	if got := loadedIDs(r); len(got) != 1 || got[0] != "b" {
+		t.Fatalf("loaded %v", got)
+	}
+}
+
+func TestFallbackOff(t *testing.T) {
+	a, b := &fakeModule{id: "a"}, &fakeModule{id: "b"}
+	r, late := fallbackRouter(t, a, b)
+	r.SetFallbackTimeout(0)
+	if n := fallBackDue(r, late); n != 0 {
+		t.Fatal("fell back while switched off")
+	}
+}
+
+func TestFallbackSkipsManualAssignment(t *testing.T) {
+	a, b, c := &fakeModule{id: "a"}, &fakeModule{id: "b"}, &fakeModule{id: "c"}
+	r := testRouter(a, b, c)
+	r.SetFallbackTimeout(DefaultFallbackTimeout)
+	r.Refresh()
+	// Eye by hand from "b"; face stays automatic and goes to "a".
+	if err := r.SetAssignment(Assignment{Eye: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	r.Initialize(context.Background())
+	defer r.Teardown()
+	bInst := b.instance()
+
+	// Both are silent, but only the automatic "a" gives way, to "c".
+	late := time.Now().Add(2 * DefaultFallbackTimeout)
+	if n := fallBackDue(r, late); n != 1 {
+		t.Fatalf("%d fallbacks, want only the automatic module", n)
+	}
+	if bInst.stopped || b.instance() != bInst {
+		t.Fatal("the manually assigned module was replaced")
+	}
+	if got := c.askedFor(); got != (adapter.Support{Expression: true}) {
+		t.Fatalf("c was asked for %+v", got)
+	}
+	if got := loadedIDs(r); len(got) != 2 || got[0] != "b" || got[1] != "c" {
+		t.Fatalf("loaded %v", got)
+	}
+}
+
+func TestFallbackOnlyTakesTheKindsOfTheSilentModule(t *testing.T) {
+	a := &fakeModule{id: "a"}
+	b, c := &fakeModule{id: "b"}, &fakeModule{id: "c"}
+	r := testRouter(a, b, c)
+	r.SetFallbackTimeout(DefaultFallbackTimeout)
+	r.SetConfig([]Config{
+		{ID: "a", Enabled: true, Expression: true},
+		{ID: "b", Enabled: true, Eye: true, Expression: true},
+		{ID: "c", Enabled: true, Eye: true, Expression: true},
+	})
+	r.Initialize(context.Background())
+	defer r.Teardown()
+	// "a" has the face and receives data, "b" has the eyes and is silent.
+	aInst := a.instance()
+	late := time.Now().Add(2 * DefaultFallbackTimeout)
+	aInst.lastChange = time.Now().Add(time.Second)
+	r.checkFallback(time.Now().Add(2 * time.Second))
+	aInst.lastChange = time.Now().Add(3 * time.Second)
+
+	if n := fallBackDue(r, late); n != 1 {
+		t.Fatalf("%d fallbacks", n)
+	}
+	if aInst.stopped {
+		t.Fatal("the module with data was replaced")
+	}
+	if got := c.askedFor(); got != (adapter.Support{Eye: true}) {
+		t.Fatalf("c was asked for %+v", got)
+	}
+	if got := loadedIDs(r); len(got) != 2 || got[0] != "a" || got[1] != "c" {
+		t.Fatalf("loaded %v", got)
+	}
+}
+
+func TestFallbackNeedsAnotherModule(t *testing.T) {
+	a := &fakeModule{id: "a"}
+	r, late := fallbackRouter(t, a)
+	inst := a.instance()
+	if n := fallBackDue(r, late); n != 0 || inst.stopped {
+		t.Fatal("the only module was restarted")
+	}
+}
+
+func TestFallbackWaitsWhileSwitchedOff(t *testing.T) {
+	a, b := &fakeModule{id: "a"}, &fakeModule{id: "b"}
+	r, late := fallbackRouter(t, a, b)
+	r.SetTracking("a", false, false)
+	if n := fallBackDue(r, late); n != 0 {
+		t.Fatal("fell back from a module the user switched off")
+	}
+	r.SetTracking("a", true, true)
+	if n := fallBackDue(r, late.Add(DefaultFallbackTimeout/2)); n != 0 {
+		t.Fatal("the wait did not start over on resume")
+	}
+	if n := fallBackDue(r, late.Add(2*DefaultFallbackTimeout)); n != 1 {
+		t.Fatal("no fallback after resume")
+	}
+}

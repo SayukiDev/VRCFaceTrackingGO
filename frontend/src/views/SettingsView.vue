@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import {
   NButton, NColorPicker, NCollapse, NCollapseItem, NInput, NInputNumber, NSelect, NSpace, NSwitch, NText, useMessage,
 } from 'naive-ui'
-import { Checkmark20Regular, ArrowRouting24Regular, Color24Regular, PaintBrush24Regular, LocalLanguage24Regular, PlugConnected24Regular, Send24Regular, Timer24Regular, Warning24Regular, Info24Regular } from '@vicons/fluent'
+import { Checkmark20Regular, ArrowRouting24Regular, ArrowRepeatAll24Regular, Color24Regular, PaintBrush24Regular, LocalLanguage24Regular, PlugConnected24Regular, Send24Regular, Timer24Regular, Warning24Regular, Info24Regular } from '@vicons/fluent'
 import {
   GetOscTarget, SetOscTarget, GetOscMode, SetOscMode, GetAllParametersRelevant, SetAllParametersRelevant, ForceReInit, ResetVRCFT,
   GetMetadata, OpenURL, GetModuleTiming, SetModuleTiming, GetOutputMode, SetOutputMode,
@@ -89,8 +89,13 @@ async function applyTarget() {
   }
 }
 
-const timing = ref<settings.Timing>(new settings.Timing({ updateIntervalMs: 10, initTimeoutSec: 15, sendIntervalMs: 10 }))
+const timing = ref<settings.Timing>(new settings.Timing({ updateIntervalMs: 10, initTimeoutSec: 15, sendIntervalMs: 10, fallbackEnabled: false, fallbackTimeoutSec: 10 }))
 GetModuleTiming().then((v) => (timing.value = v))
+
+function setFallbackEnabled(v: boolean) {
+  timing.value.fallbackEnabled = v
+  void applyTiming()
+}
 
 async function applyTiming() {
   try {
@@ -230,6 +235,22 @@ GetMetadata().then((v) => (meta.value = v))
               <template #suffix>s</template>
             </n-input-number>
           </div>
+        </n-space>
+      </template>
+    </info-card>
+
+    <info-card :icon="ArrowRepeatAll24Regular">
+      <div class="header">{{ t('settings.fallback') }}</div>
+      <n-text depth="3">{{ t('settings.fallbackDesc') }}</n-text>
+      <template #aside>
+        <n-space align="end">
+          <div>
+            <div class="field-label">{{ t('settings.fallbackTimeout') }}</div>
+            <n-input-number v-model:value="timing.fallbackTimeoutSec" :min="1" :max="300" :step="1" :show-button="true" :disabled="!timing.fallbackEnabled" style="width: 140px" @blur="applyTiming">
+              <template #suffix>s</template>
+            </n-input-number>
+          </div>
+          <n-switch :value="timing.fallbackEnabled" style="margin-bottom: 6px" @update:value="setFallbackEnabled" />
         </n-space>
       </template>
     </info-card>

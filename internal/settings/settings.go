@@ -71,6 +71,8 @@ const (
 	maxInitTimeoutSec   = 300
 	minSendIntervalMs   = 1
 	maxSendIntervalMs   = 1000
+	minFallbackTimeout  = 1
+	maxFallbackTimeout  = 300
 )
 
 // Timing holds the user adjustable scheduling values.
@@ -81,6 +83,11 @@ type Timing struct {
 	InitTimeoutSec int `json:"initTimeoutSec"`
 	// SendIntervalMs is the time between two OSC send passes.
 	SendIntervalMs int `json:"sendIntervalMs"`
+	// FallbackEnabled replaces a module that delivers no data within
+	// FallbackTimeoutSec after its start by the next one in the priority
+	// list. Manually assigned modules are left alone.
+	FallbackEnabled    bool `json:"fallbackEnabled"`
+	FallbackTimeoutSec int  `json:"fallbackTimeoutSec"`
 }
 
 // DefaultTiming mirrors the module manager and router defaults.
@@ -89,6 +96,8 @@ func DefaultTiming() Timing {
 		UpdateIntervalMs: int(manager.DefaultUpdateInterval / time.Millisecond),
 		InitTimeoutSec:   int(manager.DefaultInitTimeout / time.Second),
 		SendIntervalMs:   int(router.DefaultSendInterval / time.Millisecond),
+
+		FallbackTimeoutSec: int(router.DefaultFallbackTimeout / time.Second),
 	}
 }
 
@@ -103,6 +112,9 @@ func (t Timing) Validate() error {
 	if t.SendIntervalMs < minSendIntervalMs || t.SendIntervalMs > maxSendIntervalMs {
 		return fmt.Errorf("send interval must be between %d and %d ms", minSendIntervalMs, maxSendIntervalMs)
 	}
+	if t.FallbackTimeoutSec < minFallbackTimeout || t.FallbackTimeoutSec > maxFallbackTimeout {
+		return fmt.Errorf("fallback timeout must be between %d and %d s", minFallbackTimeout, maxFallbackTimeout)
+	}
 	return nil
 }
 
@@ -114,6 +126,14 @@ func (t Timing) InitTimeout() time.Duration { return time.Duration(t.InitTimeout
 
 func (t Timing) SendInterval() time.Duration {
 	return time.Duration(t.SendIntervalMs) * time.Millisecond
+}
+
+// FallbackTimeout is 0 while fallback is switched off.
+func (t Timing) FallbackTimeout() time.Duration {
+	if !t.FallbackEnabled {
+		return 0
+	}
+	return time.Duration(t.FallbackTimeoutSec) * time.Second
 }
 
 // sanitize replaces every invalid section with its default and returns

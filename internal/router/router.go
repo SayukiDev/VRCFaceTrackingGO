@@ -72,9 +72,15 @@ type Router struct {
 	registry   []manager.Info // installed modules, nil until the first Refresh
 	config     []Config       // priority order; drives Initialize
 	assignment Assignment     // manual override of config, not persisted
+	plan       []candidate    // what the last Initialize chose from
 	entries    []*entry
 
-	initMu sync.Mutex // serialises Initialize/Teardown
+	initMu sync.Mutex // serialises Initialize and fallBack
+
+	// fallbackTimeout is stored as nanoseconds; 0 switches fallback off.
+	fallbackTimeout atomic.Int64
+	// fallbacks tracks the module switches started by Run.
+	fallbacks sync.WaitGroup
 
 	eyeStatus        atomic.Int32
 	expressionStatus atomic.Int32
@@ -160,8 +166,10 @@ func neutralEye() tracking.EyeData {
 	return d.Eye
 }
 
-// Run sends the mixed module output to sink until ctx is cancelled.
+// Run sends the mixed module output to sink until ctx is cancelled. It
+// returns once the module switches it started are over.
 func (r *Router) Run(ctx context.Context, sink Sink) {
+	defer r.fallbacks.Wait()
 	data := tracking.NewTrackingData()
 	interval := r.SendInterval()
 	ticker := time.NewTicker(interval)
@@ -174,6 +182,10 @@ func (r *Router) Run(ctx context.Context, sink Sink) {
 			return
 		case now := <-staleTicker.C:
 			r.checkStale(now)
+			// Starting a module is slow; keep sending meanwhile.
+			for _, e := range r.checkFallback(now) {
+				r.fallbacks.Go(func() { r.fallBack(ctx, e) })
+			}
 			continue
 		case <-ticker.C:
 		}

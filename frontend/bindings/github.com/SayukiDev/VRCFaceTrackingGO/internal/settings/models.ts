@@ -24,6 +24,14 @@ export class Timing {
      */
     "sendIntervalMs": number;
 
+    /**
+     * FallbackEnabled replaces a module that delivers no data within
+     * FallbackTimeoutSec after its start by the next one in the priority
+     * list. Manually assigned modules are left alone.
+     */
+    "fallbackEnabled": boolean;
+    "fallbackTimeoutSec": number;
+
     /** Creates a new Timing instance. */
     constructor($$source: Partial<Timing> = {}) {
         if (!("updateIntervalMs" in $$source)) {
@@ -34,6 +42,12 @@ export class Timing {
         }
         if (!("sendIntervalMs" in $$source)) {
             this["sendIntervalMs"] = 0;
+        }
+        if (!("fallbackEnabled" in $$source)) {
+            this["fallbackEnabled"] = false;
+        }
+        if (!("fallbackTimeoutSec" in $$source)) {
+            this["fallbackTimeoutSec"] = 0;
         }
 
         Object.assign(this, $$source);

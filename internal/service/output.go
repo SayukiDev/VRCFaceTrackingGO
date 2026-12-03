@@ -27,13 +27,14 @@ func (s *Service) applyTiming(t settings.Timing) {
 	s.modules.SetUpdateInterval(t.UpdateInterval())
 	s.modules.SetInitTimeout(t.InitTimeout())
 	s.router.SetSendInterval(t.SendInterval())
+	s.router.SetFallbackTimeout(t.FallbackTimeout())
 }
 
 // Timing returns the current scheduling values.
 func (s *Service) Timing() settings.Timing { return s.store.Get().Timing }
 
 // SetTiming validates, persists and applies new scheduling values. The
-// update and send intervals take effect immediately; the init timeout on
+// intervals and the fallback take effect immediately; the init timeout on
 // the next (re)initialisation.
 func (s *Service) SetTiming(t settings.Timing) error {
 	if err := t.Validate(); err != nil {

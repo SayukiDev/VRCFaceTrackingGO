@@ -61,7 +61,8 @@ type Service struct {
 	messagesOut atomic.Int64
 
 	moduleConfigDirty atomic.Bool
-	// loading tracks the background module loads started by loadModules.
+	// loading tracks the background module loads started by loadModules
+	// and the router's output loop.
 	loading sync.WaitGroup
 
 	listener Listener
@@ -117,7 +118,7 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 	s.query.OnMessageReceived = func() { s.messagesIn.Add(1) }
 
 	s.initialize()
-	go s.router.Run(s.ctx, s.sender)
+	s.loading.Go(func() { s.router.Run(s.ctx, s.sender) })
 	go s.statsLoop()
 	return nil
 }
@@ -149,7 +150,7 @@ func (s *Service) Stop() {
 		s.cancel()
 	}
 	// A module that finishes starting after the teardown would be left
-	// running, so let the cancelled loads return first.
+	// running, so let the cancelled loads and fallbacks return first.
 	s.loading.Wait()
 	if s.router != nil {
 		s.router.Teardown()

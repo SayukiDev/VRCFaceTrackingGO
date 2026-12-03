@@ -35,6 +35,15 @@ type ModuleInfo struct {
 type entry struct {
 	mod  Module
 	info ModuleInfo
+
+	// manual is set when the user assigned a kind to the module by hand;
+	// such a module is never replaced by fallback.
+	manual bool
+	// The rest is the fallback bookkeeping, see checkFallback.
+	since       time.Time // start of the wait for data
+	firstChange time.Time // first output change seen since then
+	receiving   bool      // data arrived; the wait is over for good
+	replacing   bool      // handed to fallBack
 }
 
 // setTracking updates the per-kind switches; kinds the module was not
@@ -84,6 +93,8 @@ type candidate struct {
 	// wants is what the module may be asked for, before checking what
 	// higher modules already took.
 	wants adapter.Support
+	// manual is the part of wants the user assigned by hand.
+	manual adapter.Support
 }
 
 // candidates returns the modules worth starting in priority order. A
@@ -100,14 +111,17 @@ func (r *Router) candidates() []candidate {
 			continue
 		}
 		wants := adapter.Support{Eye: c.Enabled && c.Eye, Expression: c.Enabled && c.Expression}
+		var manual adapter.Support
 		if a.Eye != "" {
 			wants.Eye = a.Eye == c.ID
+			manual.Eye = wants.Eye
 		}
 		if a.Expression != "" {
 			wants.Expression = a.Expression == c.ID
+			manual.Expression = wants.Expression
 		}
 		if wants.Eye || wants.Expression {
-			out = append(out, candidate{info: info, wants: wants})
+			out = append(out, candidate{info: info, wants: wants, manual: manual})
 		}
 	}
 	return out
@@ -166,11 +180,32 @@ func (r *Router) Initialize(ctx context.Context) {
 	r.Teardown()
 	r.Refresh()
 	r.logger.Info("Starting initialization tracking")
+	plan := r.candidates()
+	r.mu.Lock()
+	r.plan = plan
+	r.mu.Unlock()
+	r.start(ctx, plan)
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.entries) == 0 {
+		r.logger.Warn("No modules loaded.")
+	}
+	r.notifyLocked()
+}
+
+// start starts the candidates that are not running, in the given order, as
+// long as they can still contribute a kind no running module holds. The
+// caller holds initMu.
+func (r *Router) start(ctx context.Context, cands []candidate) {
 	// Modules start one at a time, but without holding r.mu so the UI can
 	// still query the router while a slow device is probed.
-	for _, c := range r.candidates() {
+	for _, c := range cands {
 		if ctx.Err() != nil {
 			return
+		}
+		if r.loaded(c.info.ID) {
+			continue
 		}
 		name := c.info.Metadata.Name
 		avail := adapter.Support{
@@ -200,13 +235,18 @@ func (r *Router) Initialize(ctx context.Context) {
 			r.expressionStatus.Store(int32(adapter.Active))
 		}
 
-		e := &entry{mod: mod, info: ModuleInfo{
-			ID:              c.info.ID,
-			Name:            name,
-			UsingEye:        granted.Eye,
-			UsingExpression: granted.Expression,
-			Icons:           EncodeIcons(c.info.Metadata.Icons),
-		}}
+		e := &entry{
+			mod: mod,
+			info: ModuleInfo{
+				ID:              c.info.ID,
+				Name:            name,
+				UsingEye:        granted.Eye,
+				UsingExpression: granted.Expression,
+				Icons:           EncodeIcons(c.info.Metadata.Icons),
+			},
+			manual: c.manual.Eye && granted.Eye || c.manual.Expression && granted.Expression,
+			since:  time.Now(),
+		}
 		e.setTracking(true, true)
 
 		r.mu.Lock()
@@ -215,13 +255,13 @@ func (r *Router) Initialize(ctx context.Context) {
 		go r.watch(e)
 		r.logger.Info("Tracking initialized via module", zap.String("module", name))
 	}
+}
 
+// loaded reports whether the module with the given ID is running.
+func (r *Router) loaded(id string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.entries) == 0 {
-		r.logger.Warn("No modules loaded.")
-	}
-	r.notifyLocked()
+	return slices.ContainsFunc(r.entries, func(e *entry) bool { return e.info.ID == id })
 }
 
 // EncodeIcons turns PNG icons into data: URIs for the UI.
