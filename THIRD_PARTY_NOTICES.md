@@ -39,6 +39,13 @@ the licenses that follow.
 - License: MIT License (full text below)
 - Used in: `modules/SteamLink`, rewritten in Go.
 
+## UnifiedPicoModule
+
+- Source: https://github.com/WolalaQAQ/UnifiedPicoModule
+- Copyright (c) 2026 UnifiedPicoModule contributors
+- License: MIT License (full text below)
+- Used in: `modules/PicoFacialBridge`, rewritten in Go; the module icon is used unchanged apart from its size.
+
 ## Acknowledgements
 
 The following projects are referenced for tracking data layouts and
