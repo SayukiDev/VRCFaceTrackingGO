@@ -177,7 +177,7 @@ func (p *Adjustment) mutateGroups(d *tracking.TrackingData) {
 func (p *Adjustment) Components() []Component {
 	cs := []Component{
 		button("Reset Values", p.reset),
-		checkbox("Adjust Per Parameter", &p.PerParameter),
+		toggle("Adjust Per Parameter", &p.PerParameter),
 	}
 	if p.PerParameter {
 		for i := range p.Shapes {

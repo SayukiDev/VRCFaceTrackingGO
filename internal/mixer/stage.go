@@ -22,9 +22,12 @@ type Kind string
 
 const (
 	KindCheckbox Kind = "checkbox"
-	KindSlider   Kind = "slider"
-	KindRange    Kind = "range"
-	KindButton   Kind = "button"
+	// KindSwitch is a bool shown as a toggle switch, for settings that
+	// change what the stage shows or does as a whole.
+	KindSwitch Kind = "switch"
+	KindSlider Kind = "slider"
+	KindRange  Kind = "range"
+	KindButton Kind = "button"
 )
 
 // Range is a (floor, ceil) pair used by Adjustment.
@@ -60,8 +63,16 @@ type Stage interface {
 }
 
 func checkbox(name string, field *bool) Component {
+	return boolComponent(name, KindCheckbox, field)
+}
+
+func toggle(name string, field *bool) Component {
+	return boolComponent(name, KindSwitch, field)
+}
+
+func boolComponent(name string, kind Kind, field *bool) Component {
 	return Component{
-		Name: name, Kind: KindCheckbox,
+		Name: name, Kind: kind,
 		Get: func() any { return *field },
 		Set: func(v any) error {
 			b, ok := v.(bool)

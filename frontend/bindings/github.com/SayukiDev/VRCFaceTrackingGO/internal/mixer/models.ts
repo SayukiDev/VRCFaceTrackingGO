@@ -55,6 +55,12 @@ export enum Kind {
     $zero = "",
 
     KindCheckbox = "checkbox",
+
+    /**
+     * KindSwitch is a bool shown as a toggle switch, for settings that
+     * change what the stage shows or does as a whole.
+     */
+    KindSwitch = "switch",
     KindSlider = "slider",
     KindRange = "range",
     KindButton = "button",

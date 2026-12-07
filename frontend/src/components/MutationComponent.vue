@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NCheckbox, NSlider, NText } from 'naive-ui'
+import { NButton, NCheckbox, NSlider, NSwitch, NText } from 'naive-ui'
 import type * as mixer from '@go/internal/mixer'
 import { InvokeMutationButton, SetMutationRange, SetMutationValue } from '@go/app/app'
 import { useMutationText } from '../i18n'
@@ -7,8 +7,8 @@ import { useMutationText } from '../i18n'
 const { componentName } = useMutationText()
 
 const props = defineProps<{ mutation: string; component: mixer.ComponentState }>()
-// changed fires after a checkbox or button, which may change the other
-// components (a mode toggle swaps them, a reset rewrites them).
+// changed fires after a checkbox, switch or button, which may change the
+// other components (a mode switch swaps them, a reset rewrites them).
 const emit = defineEmits<{ changed: [] }>()
 
 async function setCheckbox(v: boolean) {
@@ -44,6 +44,10 @@ function format(v: number) {
 
     <div v-if="component.kind === 'checkbox'" class="control right">
       <n-checkbox :checked="component.value as boolean" @update:checked="setCheckbox" />
+    </div>
+
+    <div v-else-if="component.kind === 'switch'" class="control right">
+      <n-switch :value="component.value as boolean" @update:value="setCheckbox" />
     </div>
 
     <div v-else-if="component.kind === 'slider'" class="control">

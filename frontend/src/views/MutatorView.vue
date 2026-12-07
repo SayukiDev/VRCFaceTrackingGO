@@ -10,8 +10,20 @@ import { useMutationText } from '../i18n'
 const { mutationName, mutationDescription } = useMutationText()
 
 const mutations = ref<mixer.StageState[]>([])
-function load() {
-  GetMutations().then((m) => (mutations.value = m))
+
+// load refreshes the stages in place. NCollapseTransition hands its content
+// to its inner transition as a stable slot, which does not re-render when
+// the stage objects are replaced, so a refreshed list would only show after
+// collapsing and expanding the card again.
+async function load() {
+  const fresh = await GetMutations()
+  const same =
+    fresh.length === mutations.value.length && fresh.every((s, i) => s.name === mutations.value[i].name)
+  if (!same) {
+    mutations.value = fresh
+    return
+  }
+  fresh.forEach((s, i) => Object.assign(mutations.value[i], s))
 }
 load()
 
