@@ -1,0 +1,10 @@
+{
+  "name": "Babble",
+  "description": "Provides mouth tracking for Project Babble",
+  "author": "SayukiDev",
+  "version": "1.0.0",
+  "pageUrl": "https://github.com/dfgHiatus/VRCFT-Babble",
+  "usageInstructions": "Set the OSC port of the Babble app to 8888. To listen on another address or port, set the BABBLE_HOST and BABBLE_PORT environment variables",
+  "icons": ["babble.png"],
+  "platforms": ["windows", "linux", "darwin"]
+}

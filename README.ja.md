@@ -27,6 +27,7 @@
 | モジュール | 対応機器 | 対応 OS | 移植元 |
 |---|---|---|---|
 | [ALVR](modules/ALVR) | [ALVR](https://github.com/alvr-org/ALVR) 経由のフェイストラッキング対応ヘッドセット | Windows、Linux | [VRCFT-ALVR](https://github.com/alvr-org/VRCFT-ALVR) |
+| [Babble](modules/Babble) | [Project Babble](https://babble.diy) のマウストラッキング | Windows、Linux、macOS | [VRCFT-Babble](https://github.com/dfgHiatus/VRCFT-Babble) |
 | [GXRFT](modules/GXRFT) | [gxr-root-ft](https://github.com/compdoge/gxr-root-ft) 経由の Samsung Galaxy XR | Windows、Linux、macOS | [VRCFT-ALVR-UE](https://github.com/compdoge/VRCFT-ALVR-UE) |
 | [PicoFacialBridge](modules/PicoFacialBridge) | [PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge) 経由の PICO 4 Pro / Enterprise | Windows、Linux、macOS | [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) |
 | [SteamLink](modules/SteamLink) | Steam Link 経由の Meta Quest | Windows | [LinkFT](https://github.com/ykeara/LinkFT) |

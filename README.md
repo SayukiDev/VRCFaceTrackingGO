@@ -27,6 +27,7 @@ It receives eye and face tracking from tracking modules and sends it to VRChat o
 | Module | Hardware | Platforms | Based on |
 |---|---|---|---|
 | [ALVR](modules/ALVR) | Headsets with face tracking through [ALVR](https://github.com/alvr-org/ALVR) | Windows, Linux | [VRCFT-ALVR](https://github.com/alvr-org/VRCFT-ALVR) |
+| [Babble](modules/Babble) | Mouth tracking through [Project Babble](https://babble.diy) | Windows, Linux, macOS | [VRCFT-Babble](https://github.com/dfgHiatus/VRCFT-Babble) |
 | [GXRFT](modules/GXRFT) | Samsung Galaxy XR through [gxr-root-ft](https://github.com/compdoge/gxr-root-ft) | Windows, Linux, macOS | [VRCFT-ALVR-UE](https://github.com/compdoge/VRCFT-ALVR-UE) |
 | [PicoFacialBridge](modules/PicoFacialBridge) | PICO 4 Pro / Enterprise through [PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge) | Windows, Linux, macOS | [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) |
 | [SteamLink](modules/SteamLink) | Meta Quest through Steam Link | Windows | [LinkFT](https://github.com/ykeara/LinkFT) |
