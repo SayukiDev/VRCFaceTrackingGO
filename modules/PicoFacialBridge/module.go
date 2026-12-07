@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"os"
 	"strings"
 	"time"
 
@@ -32,10 +31,10 @@ var files embed.FS
 var metadata = adapter.MustLoadMetadata(files, "metadata.json")
 
 const (
-	// envIP names the environment variable holding the headset's IP
-	// address. When set, discovery goes to that address only instead of to
-	// the multicast group.
-	envIP = "PICOFACIALBRIDGE_IP"
+	// settingIP is the setting (see metadata.json) holding the headset's
+	// IP address. When set, discovery goes to that address only instead
+	// of to the multicast group.
+	settingIP = "ip"
 
 	// pollInterval bounds how long the receive goroutine waits for a
 	// datagram before it runs the session timers again.
@@ -58,6 +57,10 @@ var virtualInterfaces = []string{
 type Module struct {
 	logger *zap.Logger
 
+	// ip is the headset's IP address from the settings; empty means
+	// discovery by multicast.
+	ip string
+
 	conn    *net.UDPConn
 	pconn   *ipv4.PacketConn
 	session *session
@@ -66,7 +69,10 @@ type Module struct {
 	done    chan struct{}
 }
 
-var _ adapter.Module = (*Module)(nil)
+var (
+	_ adapter.Module       = (*Module)(nil)
+	_ adapter.Configurable = (*Module)(nil)
+)
 
 // New returns an uninitialised PicoFacialBridge module.
 func New() *Module { return &Module{} }
@@ -74,6 +80,11 @@ func New() *Module { return &Module{} }
 func (m *Module) ID() string { return "PicoFacialBridge" }
 
 func (m *Module) Metadata() adapter.Metadata { return metadata }
+
+// Configure takes the headset's IP address from the settings.
+func (m *Module) Configure(values adapter.SettingValues) {
+	m.ip = strings.TrimSpace(values.String(settingIP))
+}
 
 func (m *Module) Supported() adapter.Support {
 	return adapter.Support{Eye: true, Expression: true}
@@ -97,10 +108,10 @@ func (m *Module) Initialize(_ context.Context, logger *zap.Logger, avail adapter
 	}
 
 	var requiredIP netip.Addr
-	if text := strings.TrimSpace(os.Getenv(envIP)); text != "" {
-		addr, err := netip.ParseAddr(text)
+	if m.ip != "" {
+		addr, err := netip.ParseAddr(m.ip)
 		if err != nil || !isUnicast(addr) {
-			return adapter.Support{}, fmt.Errorf("PicoFacialBridge: %s must be an IPv4 address, got %q", envIP, text)
+			return adapter.Support{}, fmt.Errorf("PicoFacialBridge: the headset IP address setting must be an IPv4 address, got %q", m.ip)
 		}
 		requiredIP = addr
 	}

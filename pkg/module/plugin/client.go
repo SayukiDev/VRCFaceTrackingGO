@@ -38,10 +38,37 @@ type Client struct {
 
 var _ Conn = (*Client)(nil)
 
-// Start launches the module program (or launcher file) at path. source
-// selects the module of a driver program and must be empty for a module
-// program. Its log is re-logged through logger.
-func Start(path, source string, logger *zap.Logger) (*Client, error) {
+// Options are the host's choices for one run of a module program.
+type Options struct {
+	// Source selects the module of a driver program. It must be empty for
+	// a module program.
+	Source string
+	// Settings is the JSON object of the module's setting values. Leave it
+	// empty for a module that declares no settings: a program that does
+	// not know the flag refuses to run.
+	Settings string
+	// DriverSettings is the same for the settings of the module's driver.
+	DriverSettings string
+}
+
+// args returns the command line the host passes to serve a module.
+func (o Options) args() []string {
+	args := []string{"--" + HostFlag + "=true"}
+	if o.Source != "" {
+		args = append(args, "--"+SourceFlag+"="+o.Source)
+	}
+	if o.Settings != "" {
+		args = append(args, "--"+SettingsFlag+"="+o.Settings)
+	}
+	if o.DriverSettings != "" {
+		args = append(args, "--"+DriverSettingsFlag+"="+o.DriverSettings)
+	}
+	return args
+}
+
+// Start launches the module program (or launcher file) at path. Its log is
+// re-logged through logger.
+func Start(path string, opts Options, logger *zap.Logger) (*Client, error) {
 	// Our own pipes rather than cmd.*Pipe, so cmd.Wait does not close them
 	// under the reader.
 	inR, inW, err := os.Pipe()
@@ -59,13 +86,9 @@ func Start(path, source string, logger *zap.Logger) (*Client, error) {
 		return nil, err
 	}
 
-	args := []string{"--" + HostFlag + "=true"}
-	if source != "" {
-		args = append(args, "--"+SourceFlag+"="+source)
-	}
 	// Files shipped next to the program (a module folder) resolve relative
 	// to it.
-	cmd, err := command(context.Background(), path, args...)
+	cmd, err := command(context.Background(), path, opts.args()...)
 	if err != nil {
 		closeAll(inR, inW, outR, outW, errR, errW)
 		return nil, fmt.Errorf("start module %s: %w", path, err)

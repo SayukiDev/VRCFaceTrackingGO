@@ -49,7 +49,7 @@ func runHangingHost() {
 	}
 	os.Setenv(childEnv, "1")
 	os.Setenv(childHangEnv, "1")
-	c, err := Start(exe, "", zap.NewNop())
+	c, err := Start(exe, Options{}, zap.NewNop())
 	if err != nil {
 		panic(err)
 	}
@@ -62,21 +62,31 @@ func runHangingHost() {
 	}
 }
 
-type testModule struct{ panicked bool }
+type testModule struct {
+	panicked bool
+	settings adapter.SettingValues
+}
 
 func (*testModule) ID() string { return "test" }
 func (*testModule) Metadata() adapter.Metadata {
-	return adapter.Metadata{Name: "Test", Icons: [][]byte{{1, 2, 3}}}
+	return adapter.Metadata{Name: "Test", Icons: [][]byte{{1, 2, 3}}, Settings: []adapter.Setting{
+		{Key: "port", Type: adapter.SettingInt, Default: 8888, Min: new(float64(1)), Max: new(float64(65535))},
+		{Key: "host", Type: adapter.SettingString, Default: "127.0.0.1"},
+	}}
 }
-func (*testModule) Supported() adapter.Support { return adapter.Support{Eye: true, Expression: true} }
 
-func (*testModule) Initialize(_ context.Context, logger *zap.Logger, avail adapter.Support) (adapter.Support, error) {
+// Configure logs what it got, so the host side of the test can see it.
+func (m *testModule) Configure(values adapter.SettingValues) { m.settings = values }
+func (*testModule) Supported() adapter.Support               { return adapter.Support{Eye: true, Expression: true} }
+
+func (m *testModule) Initialize(_ context.Context, logger *zap.Logger, avail adapter.Support) (adapter.Support, error) {
 	if os.Getenv(childHangEnv) != "" {
 		for { // stuck: never sees stdin close
 			time.Sleep(time.Hour)
 		}
 	}
-	logger.Named("Test").Warn("Initializing", zap.Bool("eye", avail.Eye))
+	logger.Named("Test").Warn("Initializing", zap.Bool("eye", avail.Eye),
+		zap.Int("port", m.settings.Int("port")), zap.String("host", m.settings.String("host")))
 	if !avail.Eye && !avail.Expression {
 		return adapter.Support{}, errors.New("nothing to do")
 	}
@@ -96,17 +106,69 @@ func (*testModule) Teardown() error { return nil }
 
 func startChild(t *testing.T, logger *zap.Logger) *Client {
 	t.Helper()
+	return startChildWith(t, Options{}, logger)
+}
+
+func startChildWith(t *testing.T, opts Options, logger *zap.Logger) *Client {
+	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(childEnv, "1")
-	c, err := Start(exe, "", logger)
+	c, err := Start(exe, opts, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.Close() })
 	return c
+}
+
+func TestSettingsReachModule(t *testing.T) {
+	for name, tc := range map[string]struct {
+		settings string
+		port     int
+		host     string
+	}{
+		"not passed":   {"", 8888, "127.0.0.1"},
+		"passed":       {`{"port":9000,"host":"10.0.0.1"}`, 9000, "10.0.0.1"},
+		"partly valid": {`{"port":0,"host":5,"extra":true}`, 1, "127.0.0.1"},
+		"unreadable":   {`{"port":`, 8888, "127.0.0.1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			core, logs := observer.New(zap.DebugLevel)
+			c := startChildWith(t, Options{Settings: tc.settings}, zap.New(core))
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if _, err := c.Initialize(ctx, adapter.Support{Eye: true}); err != nil {
+				t.Fatal(err)
+			}
+			// The log arrives on its own pipe, some time after the answer.
+			var found []observer.LoggedEntry
+			for deadline := time.Now().Add(5 * time.Second); len(found) == 0; time.Sleep(time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatalf("logs = %+v", logs.All())
+				}
+				found = logs.FilterMessage("Initializing").All()
+			}
+			// Numbers of a re-logged entry come back as float64.
+			if got := found[0].ContextMap(); got["port"] != float64(tc.port) || got["host"] != tc.host {
+				t.Fatalf("module configured with %v", got)
+			}
+		})
+	}
+}
+
+func TestOptionsArgs(t *testing.T) {
+	for want, opts := range map[string]Options{
+		"--vfgmod=true":            {},
+		"--vfgmod=true --source=a": {Source: "a"},
+		`--vfgmod=true --source=a --settings={"x":1} --driver-settings={"y":2}`: {Source: "a", Settings: `{"x":1}`, DriverSettings: `{"y":2}`},
+	} {
+		if got := strings.Join(opts.args(), " "); got != want {
+			t.Errorf("args = %q, want %q", got, want)
+		}
+	}
 }
 
 func TestClientServerRoundTrip(t *testing.T) {

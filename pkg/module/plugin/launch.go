@@ -17,7 +17,8 @@ import (
 //	{"Command": "python", "Args": ["main.py"]}
 //
 // The host runs Command with Args followed by its own flags (--info,
-// --vfgmod=true, --source=...), in the folder of the launcher file. A
+// --vfgmod=true, --source=..., --settings=...), in the folder of the
+// launcher file. A
 // relative Command that exists in that folder is run from there; otherwise
 // it is looked up in PATH.
 type Launcher struct {

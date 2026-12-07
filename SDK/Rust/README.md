@@ -4,8 +4,8 @@
 
 `vrcftgo-sdk` is the module side of the [module protocol](../README.md) for
 Rust, built on tokio. [`serve`](src/serve.rs) handles the command line
-(`--info`, `--vfgmod=true`), the wire format, the async runtime and teardown
-when the host goes away.
+(`--info`, `--vfgmod=true`, `--settings=<json>`), the wire format, the
+async runtime and teardown when the host goes away.
 
 ## Install
 
@@ -80,6 +80,53 @@ cargo build --release
 # copy target/release/<binary>(.exe) to MyModule.windows.amd64.vfgmod (Windows x64)
 ```
 
+## Settings
+
+A module that needs configuration declares its
+[settings](../README.md#settings) in `Metadata::settings`. The host shows
+them on the Modules page, stores what the user enters and hands the values
+to the module when it loads it, so the module needs no settings file and
+no environment variables.
+
+```rust
+use vrcftgo_sdk::{Metadata, Setting, SettingValues};
+
+fn metadata(&self) -> Metadata {
+    Metadata {
+        name: "My Module".into(),
+        settings: vec![
+            Setting::string("host", "127.0.0.1")
+                .label("en", "Listen address")
+                .label("ja", "待ち受けアドレス"),
+            Setting::int("port", 8888).range(1.0, 65535.0).label("en", "Port"),
+            Setting::choice("mode", "fast")
+                .option("fast", &[("en", "Fast")])
+                .option("smooth", &[("en", "Smooth")])
+                .label("en", "Mode"),
+        ],
+        ..Default::default()
+    }
+}
+
+fn configure(&mut self, settings: &SettingValues) {
+    self.host = settings.str("host").to_owned();
+    self.port = settings.int("port");
+    self.smooth = settings.str("mode") == "smooth";
+}
+```
+
+- Create a setting with `Setting::bool`, `int`, `float`, `string` or
+  `choice`; the second argument is the default. `range`, `option`, `label`
+  and `description` refine it.
+- `configure` is called once, before `initialize`, with the value of every
+  declared setting. `SettingValues` has `bool`, `int`, `float` and `str`
+  (also for a choice).
+- The values are already valid for the declaration, and a setting the user
+  never changed has its default. Check anything else, such as whether a
+  string is an IP address, in `initialize` and return an error.
+- A changed setting does not reach a running module. The host asks the
+  user to reload the modules, which starts the program again.
+
 ## Write a driver
 
 A driver bundles several modules in one program (see
@@ -103,10 +150,16 @@ fn main() {
 The host starts the program with `--source=<id>` for each module it
 loads; `serve_driver` serves that one module.
 
+Settings in the `metadata` of the `Driver` are shared by all of its
+modules and shown on the driver's card. A module receives them in
+`Module::configure_driver`, which is called before `configure`; it may
+still declare settings of its own.
+
 ## Example
 
 [`examples/demo.rs`](examples/demo.rs) is a demo module that needs no
-hardware: it moves the jaw, smile, eyes and blinks on its own.
+hardware: it moves the jaw, smile, eyes and blinks on its own, and has
+settings for the blinks and the gaze.
 
 ```sh
 cargo build --release --example demo

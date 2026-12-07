@@ -4,6 +4,7 @@ use std::pin::Pin;
 use crate::log::Logger;
 use crate::metadata::{Description, Metadata, Support};
 use crate::serve::{print_description, run_host};
+use crate::settings::{Args, SettingValues};
 use crate::tracking::TrackingData;
 use crate::{Module, Result};
 
@@ -20,40 +21,45 @@ pub struct Driver {
 ///
 /// - `--info` prints the driver and all of its modules as JSON.
 /// - `--vfgmod=true --source=<id>` (set by the host) serves module `<id>`.
+///   With `--driver-settings=<json>` (passed when the driver declares
+///   settings) the values go to [`Module::configure_driver`], and with
+///   `--settings=<json>` the module's own go to [`Module::configure`].
 /// - Anything else refuses to run.
 ///
 /// Wrap each module with [`BoxModule::new`]. It creates its own tokio
 /// runtime; call it from a plain `fn main`.
 pub fn serve_driver(driver: Driver, modules: Vec<BoxModule>) -> ! {
-    let mut host = false;
-    let mut source = String::new();
-    for arg in std::env::args().skip(1) {
-        if arg == "--info" {
-            print_description(&Description {
-                kind: Some("driver".to_owned()),
-                id: driver.id.clone(),
-                metadata: driver.metadata.clone(),
-                supported: Support::default(),
-                modules: modules.iter().map(BoxModule::description).collect(),
-            });
-        } else if arg == "--vfgmod=true" {
-            host = true;
-        } else if let Some(id) = arg.strip_prefix("--source=") {
-            source = id.to_owned();
-        } else {
-            host = false;
-            break;
-        }
-    }
-    if !host {
+    let Some(args) = Args::parse(std::env::args().skip(1), true) else {
         eprintln!(
             "{} is a VRCFaceTrackingGO driver. Install it from the Modules page instead of running it.",
             driver.metadata.name
         );
         std::process::exit(2)
+    };
+    if args.info {
+        print_description(&Description {
+            kind: Some("driver".to_owned()),
+            id: driver.id.clone(),
+            metadata: driver.metadata.clone(),
+            supported: Support::default(),
+            modules: modules.iter().map(BoxModule::description).collect(),
+        });
     }
-    match pick(modules, &source) {
-        Ok(module) => run_host(module, &driver.id),
+    match pick(modules, &args.source) {
+        Ok(mut module) => {
+            let logger = Logger::new(driver.id.as_str());
+            module.configure_driver(&SettingValues::resolve_or_default(
+                &driver.metadata.settings,
+                args.driver_settings.as_deref(),
+                &logger,
+            ));
+            module.configure(&SettingValues::resolve_or_default(
+                &module.metadata().settings,
+                args.settings.as_deref(),
+                &logger,
+            ));
+            run_host(module, &driver.id)
+        }
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(2)
@@ -79,6 +85,8 @@ trait DynModule: Send {
     fn dyn_id(&self) -> &str;
     fn dyn_metadata(&self) -> Metadata;
     fn dyn_supported(&self) -> Support;
+    fn dyn_configure(&mut self, settings: &SettingValues);
+    fn dyn_configure_driver(&mut self, settings: &SettingValues);
     fn dyn_initialize<'a>(
         &'a mut self,
         logger: &'a Logger,
@@ -97,6 +105,12 @@ impl<M: Module> DynModule for M {
     }
     fn dyn_supported(&self) -> Support {
         Module::supported(self)
+    }
+    fn dyn_configure(&mut self, settings: &SettingValues) {
+        Module::configure(self, settings)
+    }
+    fn dyn_configure_driver(&mut self, settings: &SettingValues) {
+        Module::configure_driver(self, settings)
     }
     fn dyn_initialize<'a>(
         &'a mut self,
@@ -143,6 +157,12 @@ impl Module for BoxModule {
     fn supported(&self) -> Support {
         self.0.dyn_supported()
     }
+    fn configure(&mut self, settings: &SettingValues) {
+        self.0.dyn_configure(settings)
+    }
+    fn configure_driver(&mut self, settings: &SettingValues) {
+        self.0.dyn_configure_driver(settings)
+    }
     async fn initialize(&mut self, logger: &Logger, avail: Support) -> Result<Support> {
         self.0.dyn_initialize(logger, avail).await
     }
@@ -158,8 +178,11 @@ impl Module for BoxModule {
 mod tests {
     use super::*;
 
+    #[derive(Default)]
     struct Fake {
         id: &'static str,
+        speed: f64,
+        port: i64,
     }
 
     impl Module for Fake {
@@ -172,8 +195,15 @@ mod tests {
         fn supported(&self) -> Support {
             Support::BOTH
         }
+        fn configure(&mut self, settings: &SettingValues) {
+            self.port = settings.int("port");
+        }
+        fn configure_driver(&mut self, settings: &SettingValues) {
+            self.speed = settings.float("speed");
+        }
         async fn initialize(&mut self, _: &Logger, avail: Support) -> Result<Support> {
-            Ok(avail)
+            // Lets the test see what the boxed module was configured with.
+            Err(format!("{} {} {:?}", self.port, self.speed, avail.eye).into())
         }
         async fn update(&mut self, _: &mut TrackingData) -> Result<()> {
             Ok(())
@@ -187,12 +217,35 @@ mod tests {
     fn pick_selects_one_module() {
         let modules = || {
             vec![
-                BoxModule::new(Fake { id: "eye" }),
-                BoxModule::new(Fake { id: "face" }),
+                BoxModule::new(Fake {
+                    id: "eye",
+                    ..Default::default()
+                }),
+                BoxModule::new(Fake {
+                    id: "face",
+                    ..Default::default()
+                }),
             ]
         };
         assert!(pick(modules(), "").is_err());
         assert!(pick(modules(), "missing").is_err());
         assert_eq!(pick(modules(), "face").unwrap().id(), "face");
+    }
+
+    #[tokio::test]
+    async fn boxed_module_is_configured() {
+        use crate::Setting;
+        let mut module = BoxModule::new(Fake {
+            id: "eye",
+            ..Default::default()
+        });
+        let defs = [Setting::float("speed", 1.0), Setting::int("port", 7)];
+        module.configure_driver(&SettingValues::resolve(&defs, Some(r#"{"speed":2.5}"#)).unwrap());
+        module.configure(&SettingValues::resolve(&defs, None).unwrap());
+        let err = module
+            .initialize(&Logger::new("test"), Support::BOTH)
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "7 2.5 true");
     }
 }

@@ -3,10 +3,13 @@ package manager
 import (
 	"archive/zip"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,7 +31,22 @@ const (
 	childMarkerEnv = "VRCFT_MANAGER_TEST_MARKER"
 	// childFileEnv names a file Initialize needs in its working directory.
 	childFileEnv = "VRCFT_MANAGER_TEST_FILE"
+	// childSettingsEnv names a file to which Initialize appends a line
+	// "<id> <settings> <driver settings>" with what it was configured with.
+	childSettingsEnv = "VRCFT_MANAGER_TEST_SETTINGS"
+	// settingsPrefix marks the IDs of test modules and drivers that
+	// declare settings (testSettings).
+	settingsPrefix = "cfg"
 )
+
+// testSettings is what a module or driver with settingsPrefix declares.
+func testSettings(id string) []adapter.Setting {
+	if !strings.HasPrefix(id, settingsPrefix) {
+		return nil
+	}
+	lo, hi := 1.0, 100.0
+	return []adapter.Setting{{Key: "port", Type: adapter.SettingInt, Default: 7, Min: &lo, Max: &hi}}
+}
 
 func TestMain(m *testing.M) {
 	if identity, ok := ownIdentity(); ok {
@@ -37,7 +55,7 @@ func TestMain(m *testing.M) {
 			for _, m := range strings.Split(mods, ",") {
 				list = append(list, &testModule{id: m})
 			}
-			plugin.ServeDriver(plugin.Driver{ID: id, Metadata: adapter.Metadata{Name: "Driver " + id}}, list...)
+			plugin.ServeDriver(plugin.Driver{ID: id, Metadata: adapter.Metadata{Name: "Driver " + id, Settings: testSettings(id)}}, list...)
 			return
 		}
 		plugin.Serve(&testModule{id: identity})
@@ -66,14 +84,33 @@ func ownIdentity() (string, bool) {
 	return strings.TrimSpace(tail[i+len(idTag):]), true
 }
 
-type testModule struct{ id string }
+type testModule struct {
+	id               string
+	settings, driver adapter.SettingValues
+}
 
-func (t *testModule) ID() string                 { return t.id }
-func (t *testModule) Metadata() adapter.Metadata { return adapter.Metadata{Name: "Module " + t.id} }
-func (t *testModule) Supported() adapter.Support { return adapter.Support{Eye: true, Expression: true} }
+func (t *testModule) ID() string { return t.id }
+func (t *testModule) Metadata() adapter.Metadata {
+	return adapter.Metadata{Name: "Module " + t.id, Settings: testSettings(t.id)}
+}
+func (t *testModule) Configure(values adapter.SettingValues)       { t.settings = values }
+func (t *testModule) ConfigureDriver(values adapter.SettingValues) { t.driver = values }
+func (t *testModule) Supported() adapter.Support                   { return adapter.Support{Eye: true, Expression: true} }
 func (t *testModule) Initialize(_ context.Context, _ *zap.Logger, avail adapter.Support) (adapter.Support, error) {
 	if name := os.Getenv(childFileEnv); name != "" {
 		if _, err := os.Stat(name); err != nil {
+			return adapter.Support{}, err
+		}
+	}
+	if name := os.Getenv(childSettingsEnv); name != "" {
+		settings, _ := json.Marshal(t.settings)
+		driver, _ := json.Marshal(t.driver)
+		f, err := os.OpenFile(name, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		if err != nil {
+			return adapter.Support{}, err
+		}
+		defer f.Close()
+		if _, err := fmt.Fprintf(f, "%s %s %s\n", t.id, settings, driver); err != nil {
 			return adapter.Support{}, err
 		}
 	}
@@ -506,5 +543,129 @@ func TestModuleThatKeepsCrashingIsGivenUp(t *testing.T) {
 	// A given up module no longer counts as running.
 	if err := m.Uninstall("alpha"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// configured returns the lines the test modules appended to the file
+// childSettingsEnv names.
+func configured(t *testing.T, path string) []string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+func TestSettingsArePassedOnStart(t *testing.T) {
+	dir := t.TempDir()
+	m := New(zap.NewNop(), dir)
+	ctx := context.Background()
+	program(t, dir, "cfg"+plugin.HostSuffix, "cfg")
+	program(t, dir, "plain"+plugin.HostSuffix, "plain")
+	driver(t, dir, "cfgdrv"+plugin.HostSuffix, "cfgdrv", "cfgeye", "face")
+	m.Scan(ctx)
+
+	stored := map[string]map[string]any{
+		"cfg":    {"port": 500.0, "unknown": true}, // above the maximum of 100
+		"cfgdrv": {"port": 42.0},
+		"plain":  {"port": 3.0}, // declares nothing
+	}
+	m.Settings = func(id string) map[string]any { return stored[id] }
+	out := filepath.Join(t.TempDir(), "settings")
+	t.Setenv(childSettingsEnv, out)
+
+	// cfgeye has no stored values of its own: it gets its default.
+	for _, id := range []string{"cfg", "plain", "cfgeye", "face"} {
+		inst, err := m.Start(ctx, id, adapter.Support{Eye: true})
+		if err != nil {
+			t.Fatalf("start %s: %v", id, err)
+		}
+		t.Cleanup(inst.Stop)
+	}
+	want := []string{
+		`cfg {"port":100} null`,
+		`plain {} null`,
+		`cfgeye {"port":7} {"port":42}`,
+		`face {} {"port":42}`,
+	}
+	if got := configured(t, out); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("modules were configured with\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A program that declares no settings may not know the flags at all.
+func TestUndeclaredSettingsAreNotPassed(t *testing.T) {
+	dir := t.TempDir()
+	m := New(zap.NewNop(), dir)
+	ctx := context.Background()
+	program(t, dir, "plain"+plugin.HostSuffix, "plain")
+	program(t, dir, "cfg"+plugin.HostSuffix, "cfg")
+	driver(t, dir, "drv"+plugin.HostSuffix, "drv", "cfgeye", "face")
+	m.Scan(ctx)
+	m.Settings = func(string) map[string]any { return map[string]any{"port": 3.0} }
+
+	var got []plugin.Options
+	m.launch = func(_ string, opts plugin.Options) (plugin.Conn, error) {
+		got = append(got, opts)
+		return nil, errors.New("not started")
+	}
+	for _, id := range []string{"plain", "cfg", "cfgeye", "face"} {
+		if _, err := m.Start(ctx, id, adapter.Support{Eye: true}); err == nil {
+			t.Fatalf("%s started", id)
+		}
+	}
+	want := []plugin.Options{
+		{},
+		{Settings: `{"port":3}`},
+		{Source: "cfgeye", Settings: `{"port":3}`},
+		{Source: "face"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("launched %d times", len(got))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("launch %d: %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// Settings saved while a module runs wait for the next load, also when
+// the module crashes and is restarted in between.
+func TestRestartKeepsSettings(t *testing.T) {
+	dir := t.TempDir()
+	m := New(zap.NewNop(), dir)
+	m.restartDelay = 10 * time.Millisecond
+	m.updateTimeout = 500 * time.Millisecond
+	program(t, dir, "cfg"+plugin.HostSuffix, "cfg")
+	m.Scan(context.Background())
+
+	var port atomic.Int64
+	port.Store(5)
+	m.Settings = func(string) map[string]any { return map[string]any{"port": float64(port.Load())} }
+	out := filepath.Join(t.TempDir(), "settings")
+	t.Setenv(childSettingsEnv, out)
+	t.Setenv(childFailEnv, "crash")
+	t.Setenv(childMarkerEnv, filepath.Join(t.TempDir(), "failed"))
+
+	inst, err := m.Start(context.Background(), "cfg", adapter.Support{Eye: true, Expression: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	port.Store(9)
+	waitForData(t, inst)
+	if got := configured(t, out); len(got) != 2 || got[0] != `cfg {"port":5} null` || got[1] != got[0] {
+		t.Fatalf("configured with %q", got)
+	}
+
+	// A new load picks the saved value up.
+	inst.Stop()
+	if inst, err = m.Start(context.Background(), "cfg", adapter.Support{Eye: true}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(inst.Stop)
+	if got := configured(t, out); len(got) != 3 || got[2] != `cfg {"port":9} null` {
+		t.Fatalf("configured with %q", got)
 	}
 }

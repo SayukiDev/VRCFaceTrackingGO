@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
 )
 
 // ReadInfo runs the module program (or launcher file) at path with --info
@@ -40,6 +42,9 @@ func (d Description) validate() error {
 	if d.ID == "" {
 		return errors.New("no ID")
 	}
+	if err := adapter.ValidateSettings(d.Metadata.Settings); err != nil {
+		return fmt.Errorf("%s: %w", d.ID, err)
+	}
 	switch d.Kind {
 	case "":
 		if len(d.Modules) > 0 {
@@ -65,6 +70,9 @@ func (d Description) validate() error {
 			return fmt.Errorf("driver %s: duplicate ID %s", d.ID, m.ID)
 		}
 		seen[m.ID] = true
+		if err := adapter.ValidateSettings(m.Metadata.Settings); err != nil {
+			return fmt.Errorf("driver %s: module %s: %w", d.ID, m.ID, err)
+		}
 	}
 	return nil
 }

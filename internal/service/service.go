@@ -14,6 +14,7 @@ import (
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/logging"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/mixer"
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/moduledata"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/osc"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/oscquery"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/router"
@@ -60,6 +61,9 @@ type Service struct {
 	messagesIn  atomic.Int64
 	messagesOut atomic.Int64
 
+	// data holds the setting values of the modules and drivers.
+	data *moduledata.Store
+
 	moduleConfigDirty atomic.Bool
 	// loading tracks the background module loads started by loadModules
 	// and the router's output loop.
@@ -94,6 +98,8 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 
 	s.mixer = mixer.New(cfg.Mixer)
 	s.modules = manager.New(s.root, manager.DefaultDir(s.dataDir))
+	s.data = moduledata.New(moduledata.Dir(s.dataDir))
+	s.modules.Settings = s.storedModuleSettings
 	s.router = router.New(s.root, s.mixer, s.modules)
 	s.router.OnChange = s.modulesChanged
 	if cfg.Modules != nil {

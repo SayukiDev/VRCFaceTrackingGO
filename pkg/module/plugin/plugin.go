@@ -18,6 +18,13 @@
 // A driver program bundles several modules and calls ServeDriver instead.
 // Its --info lists the modules, and the host starts it with --source
 // naming the one module to serve.
+//
+// A module that declares settings (adapter.Metadata.Settings) is started
+// with --settings=<json> holding the value of each; a module of a driver
+// that declares settings also gets --driver-settings=<json>. Serve hands
+// them to adapter.Configurable and adapter.DriverConfigurable. The host
+// stores the values, and a change reaches the module the next time it is
+// loaded.
 package plugin
 
 import (
@@ -57,6 +64,13 @@ const (
 	HostFlag = "vfgmod"
 	// SourceFlag tells a driver program which of its modules to serve.
 	SourceFlag = "source"
+	// SettingsFlag carries the module's settings as a JSON object of
+	// values by key. The host passes it only to a module that declares
+	// settings.
+	SettingsFlag = "settings"
+	// DriverSettingsFlag carries the settings of the driver in the same
+	// form, to a module of a driver that declares settings.
+	DriverSettingsFlag = "driver-settings"
 
 	// KindDriver is the Description.Kind of a driver program.
 	KindDriver = "driver"

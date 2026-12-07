@@ -62,6 +62,9 @@ type Metadata struct {
 	// Format is how the module is built and distributed: FormatProgram
 	// (also when empty) or FormatArchive.
 	Format string `json:"format,omitempty"`
+	// Settings are the values the user can change on the Modules page.
+	// For a driver they are shared by all of its modules.
+	Settings []Setting `json:"settings,omitempty"`
 }
 
 // Distribution formats of a module (Metadata.Format).

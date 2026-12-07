@@ -10,7 +10,7 @@ For PICO Connect and the Streaming Assistant, use the [VRCFTPicoModule](../VRCFT
 2. Keep the headset and the PC on the same network and allow UDP port 9030 in the firewall.
 3. Activate the module. It finds the headset by itself and subscribes to the tracking the host asks for.
 
-Discovery uses multicast (`239.255.255.250:9030`). If the network does not pass it, set the environment variable `PICOFACIALBRIDGE_IP` to the IP address of the headset before starting VRCFaceTrackingGO.
+Discovery uses multicast (`239.255.255.250:9030`). If the network does not pass it, open the module on the Modules page, enter the IP address of the headset in **Headset IP address** and reload the modules.
 
 UDP is neither encrypted nor authenticated: use the module on a trusted local network only.
 
@@ -27,7 +27,7 @@ Gaze comes from the `EyeLook` shapes and eyelid openness from `1 - EyeBlink`; th
 ## Differences from UnifiedPicoModule
 
 - Only the Bridge source (UDP port 9030) is implemented.
-- There is no configuration file: the optional post-processing rules, eye gains and neutralising on timeout are not available.
+- The only setting is the headset's IP address: the optional post-processing rules, eye gains and neutralising on timeout are not available.
 
 ## Credits
 

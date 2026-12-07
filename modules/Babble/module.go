@@ -10,8 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
-	"strconv"
 	"sync"
 
 	"github.com/hypebeast/go-osc/osc"
@@ -29,13 +27,11 @@ var files embed.FS
 var metadata = adapter.MustLoadMetadata(files, "metadata.json")
 
 const (
-	defaultHost = "127.0.0.1"
-	defaultPort = 8888
-
-	// envHost and envPort override the address to listen on. They replace
-	// BabbleConfig.json of the upstream module.
-	envHost = "BABBLE_HOST"
-	envPort = "BABBLE_PORT"
+	// settingHost and settingPort are the settings (see metadata.json)
+	// holding the address to listen on. They replace BabbleConfig.json of
+	// the upstream module.
+	settingHost = "host"
+	settingPort = "port"
 
 	maxDatagram = 4096
 )
@@ -44,6 +40,10 @@ const (
 type Module struct {
 	logger *zap.Logger
 
+	// host and port are the address to listen on, from the settings.
+	host string
+	port int
+
 	conn *net.UDPConn
 	done chan struct{}
 
@@ -51,10 +51,17 @@ type Module struct {
 	shapes [tracking.ExpressionCount]float32
 }
 
-var _ adapter.Module = (*Module)(nil)
+var (
+	_ adapter.Module       = (*Module)(nil)
+	_ adapter.Configurable = (*Module)(nil)
+)
 
-// New returns an uninitialised Babble module.
-func New() *Module { return &Module{} }
+// New returns an uninitialised Babble module with the default settings.
+func New() *Module {
+	m := &Module{}
+	m.Configure(adapter.ResolveSettings(metadata.Settings, nil))
+	return m
+}
 
 func (m *Module) ID() string { return "Babble" }
 
@@ -62,25 +69,22 @@ func (m *Module) Metadata() adapter.Metadata { return metadata }
 
 func (m *Module) Supported() adapter.Support { return adapter.Support{Expression: true} }
 
-// listenAddr resolves the address to listen on from the environment.
-func listenAddr() (*net.UDPAddr, error) {
-	host := defaultHost
-	if v := os.Getenv(envHost); v != "" {
-		host = v
-	}
-	ip := net.ParseIP(host)
+// Configure takes the address to listen on from the settings.
+func (m *Module) Configure(values adapter.SettingValues) {
+	m.host = values.String(settingHost)
+	m.port = values.Int(settingPort)
+}
+
+// listenAddr returns the configured address to listen on.
+func (m *Module) listenAddr() (*net.UDPAddr, error) {
+	ip := net.ParseIP(m.host)
 	if ip == nil || ip.To4() == nil {
-		return nil, fmt.Errorf("%s must be an IPv4 address, got %q", envHost, host)
+		return nil, fmt.Errorf("the host setting must be an IPv4 address, got %q", m.host)
 	}
-	port := defaultPort
-	if v := os.Getenv(envPort); v != "" {
-		p, err := strconv.Atoi(v)
-		if err != nil || p < 1 || p > 65535 {
-			return nil, fmt.Errorf("%s must be a port number, got %q", envPort, v)
-		}
-		port = p
+	if m.port < 1 || m.port > 65535 {
+		return nil, fmt.Errorf("the port setting must be a port number, got %d", m.port)
 	}
-	return &net.UDPAddr{IP: ip, Port: port}, nil
+	return &net.UDPAddr{IP: ip, Port: m.port}, nil
 }
 
 // Initialize binds the OSC port and starts receiving in the background.
@@ -93,7 +97,7 @@ func (m *Module) Initialize(_ context.Context, logger *zap.Logger, avail adapter
 		return adapter.Support{}, nil
 	}
 
-	addr, err := listenAddr()
+	addr, err := m.listenAddr()
 	if err != nil {
 		return adapter.Support{}, fmt.Errorf("Babble: %w", err)
 	}

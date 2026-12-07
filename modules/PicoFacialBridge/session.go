@@ -132,7 +132,7 @@ func (s *session) tick(now time.Time) {
 		s.lastDiscovery = now
 	}
 	if !s.requiredIP.IsValid() && len(networks) == 0 {
-		s.warn(now, "discovery", "No usable network interface for discovery; set "+envIP+" to the headset's IP address")
+		s.warn(now, "discovery", "No usable network interface for discovery; enter the headset's IP address in the settings of this module")
 	}
 	s.nextDiscovery = now.Add(reconnectInterval)
 }

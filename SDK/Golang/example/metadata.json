@@ -2,8 +2,35 @@
   "name": "Demo",
   "description": "Animates the face without any hardware, as an example of the Go SDK",
   "author": "SayukiDev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "usageInstructions": "Activate the module and watch the avatar's jaw, smile, eyes and blinks move on their own",
   "icons": [],
-  "platforms": ["windows", "linux", "darwin"]
+  "platforms": ["windows", "linux", "darwin"],
+  "settings": [
+    {
+      "key": "blink",
+      "type": "bool",
+      "label": {"en": "Blink", "ja": "まばたき"},
+      "default": true
+    },
+    {
+      "key": "blinkInterval",
+      "type": "float",
+      "label": {"en": "Blink interval (seconds)", "ja": "まばたきの間隔(秒)"},
+      "default": 4,
+      "min": 0.5,
+      "max": 30
+    },
+    {
+      "key": "gaze",
+      "type": "enum",
+      "label": {"en": "Gaze", "ja": "視線"},
+      "description": {"en": "How the eyes move", "ja": "目の動かし方"},
+      "default": "circle",
+      "options": [
+        {"value": "circle", "label": {"en": "Circle", "ja": "円を描く"}},
+        {"value": "still", "label": {"en": "Look straight ahead", "ja": "正面を見る"}}
+      ]
+    }
+  ]
 }

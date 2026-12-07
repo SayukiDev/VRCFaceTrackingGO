@@ -71,7 +71,8 @@ instead: a JSON file named `<id>.<os>.<arch>.vfgmod.json` (e.g.
 ```
 
 The host runs `Command` with `Args` followed by its own arguments
-(`--info`, `--vfgmod=true`, `--source=<id>`), so the program behind it
+(`--info`, `--vfgmod=true`, `--source=<id>`, `--settings=<json>`), so the
+program behind it
 sees the command lines below after the launcher's `Args`. A relative
 `Command` that exists in the launcher's folder is run from there;
 otherwise it is looked up in `PATH`. Installing it from the Modules page
@@ -88,6 +89,7 @@ It must handle these command lines:
 |---|---|
 | `<prog> --info` | Print the module description as JSON to stdout and exit with code 0. |
 | `<prog> --vfgmod=true` | Serve the host on stdin/stdout until stdin is closed. |
+| `<prog> --vfgmod=true --settings=<json>` | The same, with the values of the module's [settings](#settings). Only a module that declares settings is started this way. |
 | anything else | Refuse to run (e.g. print a hint to stderr and exit with a non-zero code). |
 
 The last rule keeps a module that is opened by accident from touching any
@@ -125,8 +127,67 @@ device.
   `vfgmod` (the default when omitted) for a single program file, `vfgmodf`
   for a module archive. The host ignores it.
 - `supported` states what the module can provide before it is initialised.
+- `metadata.settings` is optional and declares the values the user can
+  change; see [Settings](#settings).
 - The host waits at most 5 seconds for `--info`. It re-reads the
   description only when the file's size or modification time changes.
+
+### Settings
+
+A module that needs configuration (an address, a port, a mode) declares
+its settings in `metadata.settings`. The host shows a form for them on the
+Modules page, stores what the user enters and passes every value to the
+module when it starts it. The module does not keep a settings file.
+
+```json
+"settings": [
+  { "key": "host", "type": "string", "default": "127.0.0.1",
+    "label": { "en": "Listen address", "ja": "待ち受けアドレス" },
+    "description": { "en": "IPv4 address to listen on" } },
+  { "key": "port", "type": "int", "default": 8888, "min": 1, "max": 65535,
+    "label": { "en": "Port", "ja": "ポート" } },
+  { "key": "mode", "type": "enum", "default": "fast",
+    "label": { "en": "Mode" },
+    "options": [
+      { "value": "fast", "label": { "en": "Fast" } },
+      { "value": "smooth", "label": { "en": "Smooth" } }
+    ] }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | Names the value. Required, unique within the module, and matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`. Do not change it between versions, or the stored value is lost. |
+| `type` | `bool`, `int`, `float`, `string` or `enum` (one of `options`; its value is a string). |
+| `default` | The value used until the user changes it. Required, and it must be valid for the type, within `min` / `max` and, for an `enum`, one of the `options`. |
+| `label` | The name shown to the user, by locale (`en`, `ja`). The host uses the current language, then `en`, then `key`. |
+| `description` | An optional explanation shown under the label, by locale like `label`. |
+| `min`, `max` | Optional limits of an `int` or `float`. |
+| `options` | The choices of an `enum`: `value` and an optional `label` by locale. |
+
+A program whose settings are invalid (no default, an unknown type, a
+duplicate key, ...) is not loaded.
+
+When the host starts a module that declares settings, it adds
+`--settings=<json>`: a JSON object with the value of **every** declared
+setting by key, for example `--settings={"host":"127.0.0.1","port":8888,"mode":"fast"}`.
+The host has already checked the values: a value of the wrong type or an
+unknown option is replaced by the default, a number outside `min` / `max`
+is moved to the nearest limit, and keys that are not declared are left
+out. A module that declares no settings is started without the argument,
+so existing modules keep working unchanged. Check what the declaration
+cannot express (for example that a string is an IP address) in Initialize
+and answer with an error.
+
+The values are fixed for the lifetime of the process. Changing a setting
+never talks to a running module: the host saves the new value, tells the
+user that a reload is needed, and passes it the next time the modules are
+loaded. A module that crashed is restarted with the values it was started
+with.
+
+The host keeps the values in `ModuleData/<id>/settings.json` inside the
+application data folder, next to `Modules`. When uninstalling a module the
+user chooses whether this data is deleted too.
 
 ## Driver programs
 
@@ -142,6 +203,8 @@ driver.
 |---|---|
 | `<prog> --info` | Print the driver description (below) and exit with code 0. |
 | `<prog> --vfgmod=true --source=<id>` | Serve module `<id>` exactly like a module program would. |
+| `... --settings=<json>` | Added when module `<id>` declares [settings](#settings): its values. |
+| `... --driver-settings=<json>` | Added when the driver declares settings: the driver's values. |
 | anything else | Refuse to run, including `--vfgmod=true` without a source. |
 
 ```json
@@ -158,6 +221,11 @@ driver.
 
 - `kind` is `"driver"`; a module program leaves it out. `supported` of the
   driver itself is ignored.
+- `metadata.settings` of the driver declares settings shared by all of its
+  modules. They are edited on the driver's card, stored under the driver's
+  ID and passed to every module of the driver as `--driver-settings=<json>`,
+  in the same form as `--settings`. A module inside a driver may declare
+  settings of its own as well; the two do not share keys.
 - `modules` must not be empty. Their IDs follow the module ID rules and
   share one namespace with every installed module and driver: a program
   that claims an ID that is already taken is skipped (or refused on
@@ -297,7 +365,9 @@ the description to the operating systems you build it for.
 
 Checklist:
 
-- Accept exactly `--info` and `--vfgmod=true`, and refuse anything else.
+- Accept exactly `--info` and `--vfgmod=true`, and refuse anything else. A
+  module that declares [settings](#settings) also accepts
+  `--settings=<json>` after `--vfgmod=true`.
 - Put stdin and stdout in **binary mode** so no newline translation
   happens on Windows (`sys.stdin.buffer` in Python,
   `_setmode(_fileno(stdin), _O_BINARY)` in C, `Console.OpenStandardInput()`

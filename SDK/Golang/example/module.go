@@ -19,19 +19,24 @@ var files embed.FS
 
 var metadata = adapter.MustLoadMetadata(files, "metadata.json")
 
-const (
-	blinkEvery    = 4 * time.Second
-	blinkDuration = 150 * time.Millisecond
-)
+const blinkDuration = 150 * time.Millisecond
 
 // Module animates the face from the clock.
 type Module struct {
 	logger  *zap.Logger
 	granted adapter.Support
 	start   time.Time
+
+	// From the settings declared in metadata.json.
+	blink      bool
+	blinkEvery time.Duration
+	gazeStill  bool
 }
 
-var _ adapter.Module = (*Module)(nil)
+var (
+	_ adapter.Module       = (*Module)(nil)
+	_ adapter.Configurable = (*Module)(nil)
+)
 
 func New() *Module { return &Module{} }
 
@@ -42,6 +47,16 @@ func (m *Module) Metadata() adapter.Metadata { return metadata }
 
 func (m *Module) Supported() adapter.Support {
 	return adapter.Support{Eye: true, Expression: true}
+}
+
+// Configure receives the value of every setting declared in metadata.json,
+// once, before Initialize. The host stores what the user chose on the
+// Modules page; the module keeps no settings file. A changed setting
+// arrives when the host loads the module again.
+func (m *Module) Configure(values adapter.SettingValues) {
+	m.blink = values.Bool("blink")
+	m.blinkEvery = time.Duration(values.Float("blinkInterval") * float64(time.Second))
+	m.gazeStill = values.String("gaze") == "still"
 }
 
 // Initialize would open the device. avail is what the host still needs;
@@ -68,11 +83,14 @@ func (m *Module) Update(_ context.Context, data *tracking.TrackingData) error {
 
 	if m.granted.Eye {
 		openness := float32(1)
-		if time.Duration(math.Mod(t, blinkEvery.Seconds())*float64(time.Second)) < blinkDuration {
+		if m.blink && time.Duration(math.Mod(t, m.blinkEvery.Seconds())*float64(time.Second)) < blinkDuration {
 			openness = 0
 		}
 		// Gaze is a tangent-space direction: X right, Y up.
-		gaze := tracking.Vector2{X: float32(0.3 * math.Cos(t)), Y: float32(0.2 * math.Sin(t))}
+		var gaze tracking.Vector2
+		if !m.gazeStill {
+			gaze = tracking.Vector2{X: float32(0.3 * math.Cos(t)), Y: float32(0.2 * math.Sin(t))}
+		}
 		for _, eye := range []*tracking.SingleEyeData{&data.Eye.Left, &data.Eye.Right} {
 			eye.Openness = openness
 			eye.Gaze = gaze

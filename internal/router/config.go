@@ -1,6 +1,9 @@
 package router
 
-import "github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
+import (
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
+	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
+)
 
 // Config is one entry of the user's module list: which module, whether it
 // is enabled and which tracking kinds it may claim. The slice order is the
@@ -38,6 +41,9 @@ type Registered struct {
 	UsingExpression    bool   `json:"usingExpression"`
 	EyeActive          bool   `json:"eyeActive"`
 	ExpressionActive   bool   `json:"expressionActive"`
+	// Settings are the settings the module declares. Their values are kept
+	// outside the router (service.ModuleSettings).
+	Settings []adapter.Setting `json:"settings"`
 }
 
 func defaultConfig(desc manager.Info) Config {
@@ -132,6 +138,7 @@ func (r *Router) Catalog() []Registered {
 			Enabled:            c.Enabled,
 			UseEye:             c.Eye,
 			UseExpression:      c.Expression,
+			Settings:           desc.Metadata.Settings,
 		}
 		if e, ok := loaded[c.ID]; ok {
 			reg.Loaded = true

@@ -2,6 +2,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Serialize, Serializer};
 
+use crate::settings::Setting;
+
 /// Which kinds of tracking a module provides.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Support {
@@ -56,6 +58,10 @@ pub struct Metadata {
     /// Empty means all.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub platforms: Vec<String>,
+    /// The values the user can change on the Modules page. For a driver
+    /// they are shared by all of its modules.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<Setting>,
 }
 
 fn base64_list<S: Serializer>(icons: &[Vec<u8>], s: S) -> Result<S::Ok, S::Error> {

@@ -5,6 +5,7 @@ package manager
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -101,7 +102,11 @@ type Manager struct {
 	logger *zap.Logger
 	dir    string
 	// launch starts a module program; replaced in tests.
-	launch func(path, source string) (plugin.Conn, error)
+	launch func(path string, opts plugin.Options) (plugin.Conn, error)
+	// Settings returns the stored setting values of a module or driver by
+	// ID. Set it before starting modules; without it every setting has
+	// its default.
+	Settings func(id string) map[string]any
 	// updateTimeout and restartDelay drive crash recovery; shortened in
 	// tests.
 	updateTimeout time.Duration
@@ -131,7 +136,7 @@ func New(logger *zap.Logger, dir string) *Manager {
 		updateTimeout: defaultUpdateTimeout,
 		restartDelay:  defaultRestartDelay,
 	}
-	m.launch = func(path, source string) (plugin.Conn, error) { return plugin.Start(path, source, logger) }
+	m.launch = func(path string, opts plugin.Options) (plugin.Conn, error) { return plugin.Start(path, opts, logger) }
 	m.SetUpdateInterval(DefaultUpdateInterval)
 	m.SetInitTimeout(DefaultInitTimeout)
 	return m
@@ -368,6 +373,10 @@ func (m *Manager) Start(ctx context.Context, id string, avail adapter.Support) (
 	m.mu.Lock()
 	info, ok := m.infoLocked(id)
 	running := m.running[id] != nil
+	var driver []adapter.Setting
+	if i := m.indexLocked(info.Driver); ok && info.Driver != "" && i >= 0 {
+		driver = m.programs[i].desc.Metadata.Settings
+	}
 	m.mu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("unknown module %q", id)
@@ -376,7 +385,12 @@ func (m *Manager) Start(ctx context.Context, id string, avail adapter.Support) (
 		return nil, fmt.Errorf("start %s: %w", id, ErrRunning)
 	}
 
-	conn, err := m.launch(info.Path, info.source())
+	opts := plugin.Options{
+		Source:         info.source(),
+		Settings:       m.settingsArg(id, info.Metadata.Settings),
+		DriverSettings: m.settingsArg(info.Driver, driver),
+	}
+	conn, err := m.launch(info.Path, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -392,12 +406,33 @@ func (m *Manager) Start(ctx context.Context, id string, avail adapter.Support) (
 		return nil, err
 	}
 
-	inst := newInstance(m, info, conn, granted)
+	inst := newInstance(m, info, opts, conn, granted)
 	m.mu.Lock()
 	m.running[id] = inst
 	m.mu.Unlock()
 	inst.start(ctx)
 	return inst, nil
+}
+
+// settingsArg returns the stored setting values of the module or driver id
+// as the JSON the program is started with: one value for each of defs. It
+// is empty without declared settings, because a program that declares
+// none may not know the flag.
+func (m *Manager) settingsArg(id string, defs []adapter.Setting) string {
+	if len(defs) == 0 {
+		return ""
+	}
+	var stored map[string]any
+	if m.Settings != nil {
+		stored = m.Settings(id)
+	}
+	raw, err := json.Marshal(adapter.ResolveSettings(defs, stored))
+	if err != nil {
+		// Resolved values are plain bools, numbers and strings.
+		m.logger.Error("Failed to encode module settings", zap.String("id", id), zap.Error(err))
+		return ""
+	}
+	return string(raw)
 }
 
 // release forgets a stopped or crashed instance.

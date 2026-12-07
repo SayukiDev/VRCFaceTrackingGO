@@ -13,16 +13,21 @@ use std::time::Instant;
 
 use serde_json::json;
 use vrcftgo_sdk::{
-    Logger, Metadata, Module, Result, Support, TrackingData, UnifiedExpression, Vector2,
+    Logger, Metadata, Module, Result, Setting, SettingValues, Support, TrackingData,
+    UnifiedExpression, Vector2,
 };
 
-const BLINK_EVERY: f64 = 4.0;
 const BLINK_DURATION: f64 = 0.15;
 
 struct Demo {
     logger: Option<Logger>,
     granted: Support,
     start: Instant,
+
+    // From the settings declared in `metadata`.
+    blink: bool,
+    blink_every: f64,
+    gaze_still: bool,
 }
 
 impl Module for Demo {
@@ -39,8 +44,35 @@ impl Module for Demo {
             version: "1.0.0".into(),
             usage_instructions: "Activate the module and watch the avatar's jaw, smile, eyes and blinks move on their own".into(),
             platforms: vec!["windows".into(), "linux".into(), "darwin".into()],
+            // The user changes these on the Modules page.
+            settings: vec![
+                Setting::bool("blink", true)
+                    .label("en", "Blink")
+                    .label("ja", "まばたき"),
+                Setting::float("blinkInterval", 4.0)
+                    .range(0.5, 30.0)
+                    .label("en", "Blink interval (seconds)")
+                    .label("ja", "まばたきの間隔(秒)"),
+                Setting::choice("gaze", "circle")
+                    .option("circle", &[("en", "Circle"), ("ja", "円を描く")])
+                    .option("still", &[("en", "Look straight ahead"), ("ja", "正面を見る")])
+                    .label("en", "Gaze")
+                    .label("ja", "視線")
+                    .description("en", "How the eyes move")
+                    .description("ja", "目の動かし方"),
+            ],
             ..Default::default()
         }
+    }
+
+    // Receives the value of every declared setting once, before
+    // `initialize`. The host stores what the user chose; the module keeps
+    // no settings file. A changed setting arrives when the host loads the
+    // module again.
+    fn configure(&mut self, settings: &SettingValues) {
+        self.blink = settings.bool("blink");
+        self.blink_every = settings.float("blinkInterval");
+        self.gaze_still = settings.str("gaze") == "still";
     }
 
     fn supported(&self) -> Support {
@@ -75,14 +107,18 @@ impl Module for Demo {
         }
 
         if self.granted.eye {
-            let openness = if t % BLINK_EVERY < BLINK_DURATION {
+            let openness = if self.blink && t % self.blink_every < BLINK_DURATION {
                 0.0
             } else {
                 1.0
             };
-            let gaze = Vector2 {
-                x: (0.3 * t.cos()) as f32,
-                y: (0.2 * t.sin()) as f32,
+            let gaze = if self.gaze_still {
+                Vector2::default()
+            } else {
+                Vector2 {
+                    x: (0.3 * t.cos()) as f32,
+                    y: (0.2 * t.sin()) as f32,
+                }
             };
             for eye in [&mut data.eye.left, &mut data.eye.right] {
                 eye.openness = openness;
@@ -109,5 +145,8 @@ fn main() {
         logger: None,
         granted: Support::default(),
         start: Instant::now(),
+        blink: true,
+        blink_every: 4.0,
+        gaze_still: false,
     });
 }

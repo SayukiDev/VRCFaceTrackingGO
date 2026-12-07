@@ -7,7 +7,7 @@ A Go implementation of [VRCFT-Babble](https://github.com/dfgHiatus/VRCFT-Babble)
 1. Set the OSC port of the Babble app to `8888`.
 2. Activate this module.
 
-The module listens on `127.0.0.1:8888`. To listen on another address or port, for example when the Babble app runs on another PC, set the `BABBLE_HOST` (IPv4 address, such as `0.0.0.0`) and `BABBLE_PORT` environment variables. They replace `BabbleConfig.json` of the upstream module.
+The module listens on `127.0.0.1:8888`. To listen on another address or port, for example when the Babble app runs on another PC, open the module on the Modules page, change **Listen address** (an IPv4 address, such as `0.0.0.0`) and **Port**, then reload the modules. These settings replace `BabbleConfig.json` of the upstream module.
 
 ## Differences from upstream
 

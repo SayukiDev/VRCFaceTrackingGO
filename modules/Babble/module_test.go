@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net"
-	"strconv"
 	"testing"
 	"time"
 
@@ -83,9 +82,8 @@ func freePort(t *testing.T) int {
 
 func TestReceiveOverUDP(t *testing.T) {
 	port := freePort(t)
-	t.Setenv(envPort, strconv.Itoa(port))
-
 	m := New()
+	m.Configure(adapter.SettingValues{settingHost: "127.0.0.1", settingPort: int64(port)})
 	got, err := m.Initialize(context.Background(), zap.NewNop(), adapter.Support{Eye: true, Expression: true})
 	if err != nil {
 		t.Fatal(err)
@@ -114,22 +112,29 @@ func TestReceiveOverUDP(t *testing.T) {
 }
 
 func TestListenAddrValidation(t *testing.T) {
+	if err := adapter.ValidateSettings(metadata.Settings); err != nil {
+		t.Fatal(err)
+	}
+	if addr, err := New().listenAddr(); err != nil || addr.String() != "127.0.0.1:8888" {
+		t.Fatalf("default address = %v, %v", addr, err)
+	}
 	for _, tc := range []struct {
-		host, port string
-		ok         bool
+		host string
+		port int64
+		ok   bool
 	}{
-		{"", "", true},
-		{"0.0.0.0", "9000", true},
-		{"localhost", "", false},
-		{"::1", "", false},
-		{"", "0", false},
-		{"", "abc", false},
+		{"0.0.0.0", 9000, true},
+		{"localhost", 8888, false},
+		{"::1", 8888, false},
+		{"", 8888, false},
+		{"127.0.0.1", 0, false},
+		{"127.0.0.1", 65536, false},
 	} {
-		t.Setenv(envHost, tc.host)
-		t.Setenv(envPort, tc.port)
-		_, err := listenAddr()
+		m := New()
+		m.Configure(adapter.SettingValues{settingHost: tc.host, settingPort: tc.port})
+		_, err := m.listenAddr()
 		if (err == nil) != tc.ok {
-			t.Errorf("host %q port %q: err = %v", tc.host, tc.port, err)
+			t.Errorf("host %q port %d: err = %v", tc.host, tc.port, err)
 		}
 	}
 }

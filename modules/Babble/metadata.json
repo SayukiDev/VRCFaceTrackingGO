@@ -2,9 +2,33 @@
   "name": "Babble",
   "description": "Provides mouth tracking for Project Babble",
   "author": "SayukiDev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "pageUrl": "https://github.com/dfgHiatus/VRCFT-Babble",
-  "usageInstructions": "Set the OSC port of the Babble app to 8888. To listen on another address or port, set the BABBLE_HOST and BABBLE_PORT environment variables",
+  "usageInstructions": "Set the OSC port of the Babble app to 8888. To listen on another address or port, change the settings of this module",
   "icons": ["babble.png"],
-  "platforms": ["windows", "linux", "darwin"]
+  "platforms": ["windows", "linux", "darwin"],
+  "settings": [
+    {
+      "key": "host",
+      "type": "string",
+      "label": {"en": "Listen address", "ja": "待ち受けアドレス"},
+      "description": {
+        "en": "IPv4 address to listen on. Use 0.0.0.0 when the Babble app runs on another PC",
+        "ja": "待ち受ける IPv4 アドレス。Babble アプリを別の PC で動かす場合は 0.0.0.0 にします"
+      },
+      "default": "127.0.0.1"
+    },
+    {
+      "key": "port",
+      "type": "int",
+      "label": {"en": "Port", "ja": "ポート"},
+      "description": {
+        "en": "Must match the OSC port of the Babble app",
+        "ja": "Babble アプリの OSC ポートと同じ値にします"
+      },
+      "default": 8888,
+      "min": 1,
+      "max": 65535
+    }
+  ]
 }

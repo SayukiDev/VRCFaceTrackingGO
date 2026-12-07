@@ -5,6 +5,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use crate::log::Logger;
 use crate::metadata::{Description, Support};
 use crate::protocol::*;
+use crate::settings::{Args, SettingValues};
 use crate::tracking::TrackingData;
 use crate::{Error, Module};
 
@@ -12,32 +13,37 @@ use crate::{Error, Module};
 ///
 /// - `--info` prints the module description as JSON.
 /// - `--vfgmod=true` (set by the host) serves the host on stdin/stdout
-///   until stdin is closed.
+///   until stdin is closed. With `--settings=<json>` (passed to a module
+///   that declares settings) the values go to [`Module::configure`].
 /// - Anything else refuses to run, so a module opened by accident does not
 ///   touch any device.
 ///
 /// It creates its own tokio runtime; call it from a plain `fn main`.
-pub fn serve<M: Module>(module: M) -> ! {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.as_slice() {
-        [a] if a == "--info" => print_description(&Description {
+pub fn serve<M: Module>(mut module: M) -> ! {
+    let Some(args) = Args::parse(std::env::args().skip(1), false) else {
+        eprintln!(
+            "{} is a VRCFaceTrackingGO module. Install it from the Modules page instead of running it.",
+            module.metadata().name
+        );
+        std::process::exit(2)
+    };
+    if args.info {
+        print_description(&Description {
             kind: None,
             id: module.id().to_owned(),
             metadata: module.metadata(),
             supported: module.supported(),
             modules: Vec::new(),
-        }),
-        [a] if a == "--vfgmod=true" => {}
-        _ => {
-            eprintln!(
-                "{} is a VRCFaceTrackingGO module. Install it from the Modules page instead of running it.",
-                module.metadata().name
-            );
-            std::process::exit(2)
-        }
+        })
     }
 
     let name = module.id().to_owned();
+    let settings = SettingValues::resolve_or_default(
+        &module.metadata().settings,
+        args.settings.as_deref(),
+        &Logger::new(name.as_str()),
+    );
+    module.configure(&settings);
     run_host(module, &name)
 }
 

@@ -7,12 +7,13 @@ two packages of this repository:
 
 | Package | Contents |
 |---|---|
-| [`pkg/module/adapter`](../../pkg/module/adapter) | The `Module` interface, `Metadata`, `Support` and `LoadMetadata` |
+| [`pkg/module/adapter`](../../pkg/module/adapter) | The `Module` interface, `Metadata`, `Support`, `LoadMetadata` and the settings types |
 | [`pkg/module/plugin`](../../pkg/module/plugin) | `Serve`, which runs a `Module` as a module program |
 | [`pkg/tracking`](../../pkg/tracking) | `TrackingData` and the Unified Expressions shape indices |
 
-`plugin.Serve` handles the command line (`--info`, `--vfgmod=true`), the
-wire format, logging to the host and recovering from panics.
+`plugin.Serve` handles the command line (`--info`, `--vfgmod=true`,
+`--settings=<json>`), the wire format, logging to the host and recovering
+from panics.
 
 ## Install
 
@@ -83,6 +84,44 @@ go get github.com/SayukiDev/VRCFaceTrackingGO@latest
    go build -ldflags="-s -w" -o MyModule.windows.amd64.vfgmod .
    ```
 
+## Settings
+
+A module that needs configuration declares its
+[settings](../README.md#settings) in `metadata.json`. The host shows them
+on the Modules page, stores what the user enters and hands the values to
+the module when it loads it, so the module needs no settings file and no
+environment variables.
+
+```json
+"settings": [
+  { "key": "host", "type": "string", "default": "127.0.0.1",
+    "label": { "en": "Listen address", "ja": "待ち受けアドレス" } },
+  { "key": "port", "type": "int", "default": 8888, "min": 1, "max": 65535,
+    "label": { "en": "Port", "ja": "ポート" } }
+]
+```
+
+Implement `adapter.Configurable` to receive them:
+
+```go
+func (m *Module) Configure(values adapter.SettingValues) {
+	m.host = values.String("host")
+	m.port = values.Int("port")
+}
+```
+
+- `Configure` is called once, before `Initialize`, with the value of every
+  declared setting. `SettingValues` has `Bool`, `Int`, `Float` and `String`
+  (also for an `enum`).
+- The values are already valid for the declaration (type, `min` / `max`,
+  `options`), and a setting the user never changed has its `default`.
+  Check anything else, such as whether a string is an IP address, in
+  `Initialize` and return an error.
+- A changed setting does not reach a running module. The host asks the
+  user to reload the modules, which starts the program again.
+- To have the defaults without the host (in tests, or in `New`), call
+  `m.Configure(adapter.ResolveSettings(metadata.Settings, nil))`.
+
 Modules inside this repository live in `modules/<id>` and are built with
 `go run ./cmd/build`, which also reads `platforms` and adds them to the
 installer. A module that needs files next to its program sets
@@ -110,17 +149,30 @@ func main() {
 The host starts the program with `--source=<id>` for each module it
 loads; `ServeDriver` serves that one module.
 
+Settings declared in the driver's `metadata.json` are shared by all of its
+modules and shown on the driver's card. A module receives them by
+implementing `adapter.DriverConfigurable`; `ConfigureDriver` is called
+before `Configure`. A module may still declare settings of its own in its
+`Metadata`.
+
+```go
+func (m *Module) ConfigureDriver(values adapter.SettingValues) {
+	m.speed = values.Float("speed")
+}
+```
+
 ## Example
 
 [`example`](example) is a demo module that needs no hardware: it moves the
-jaw, smile, eyes and blinks on its own.
+jaw, smile, eyes and blinks on its own, and has settings for the blinks
+and the gaze.
 
 ```sh
 go build -o Demo.windows.amd64.vfgmod ./SDK/Golang/example
 ```
 
 [`example-driver`](example-driver) is a demo driver with three such modules
-(eye only, face only, both).
+(eye only, face only, both) and a driver setting for the animation speed.
 
 ```sh
 go build -o DemoDriver.windows.amd64.vfgmod ./SDK/Golang/example-driver

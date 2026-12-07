@@ -2,7 +2,7 @@
 
 | [English](README.md) | **日本語** |
 
-`vrcftgo-sdk` は、[モジュールプロトコル](../README.ja.md) のモジュール側を Rust で実装したクレートです(tokio ベース)。[`serve`](src/serve.rs) が、コマンドライン(`--info`、`--vfgmod=true`)、通信の形式、非同期ランタイム、ホストがいなくなったときの終了処理を受け持ちます。
+`vrcftgo-sdk` は、[モジュールプロトコル](../README.ja.md) のモジュール側を Rust で実装したクレートです(tokio ベース)。[`serve`](src/serve.rs) が、コマンドライン(`--info`、`--vfgmod=true`、`--settings=<json>`)、通信の形式、非同期ランタイム、ホストがいなくなったときの終了処理を受け持ちます。
 
 ## インストール
 
@@ -69,6 +69,42 @@ cargo build --release
 # target/release/<バイナリ>(.exe) を MyModule.windows.amd64.vfgmod としてコピー(Windows x64)
 ```
 
+## 設定
+
+設定が必要なモジュールは、`Metadata::settings` で[設定](../README.ja.md#設定)を宣言します。ホストがモジュールページに表示し、ユーザーが入力した値を保存して、モジュールを読み込むときに渡します。モジュール側に設定ファイルや環境変数は要りません。
+
+```rust
+use vrcftgo_sdk::{Metadata, Setting, SettingValues};
+
+fn metadata(&self) -> Metadata {
+    Metadata {
+        name: "My Module".into(),
+        settings: vec![
+            Setting::string("host", "127.0.0.1")
+                .label("en", "Listen address")
+                .label("ja", "待ち受けアドレス"),
+            Setting::int("port", 8888).range(1.0, 65535.0).label("en", "Port"),
+            Setting::choice("mode", "fast")
+                .option("fast", &[("en", "Fast")])
+                .option("smooth", &[("en", "Smooth")])
+                .label("en", "Mode"),
+        ],
+        ..Default::default()
+    }
+}
+
+fn configure(&mut self, settings: &SettingValues) {
+    self.host = settings.str("host").to_owned();
+    self.port = settings.int("port");
+    self.smooth = settings.str("mode") == "smooth";
+}
+```
+
+- 設定は `Setting::bool`、`int`、`float`、`string`、`choice` で作ります。2 番目の引数が既定値です。`range`、`option`、`label`、`description` で内容を足します。
+- `configure` は `initialize` の前に 1 回だけ、宣言したすべての設定の値とともに呼ばれます。`SettingValues` には `bool`、`int`、`float`、`str`(選択肢もこれ)があります。
+- 値は宣言に合うことが確認済みで、ユーザーが変更していない設定は既定値になります。それ以外の条件(文字列が IP アドレスであることなど)は `initialize` で確認し、エラーを返してください。
+- 設定を変更しても、実行中のモジュールには届きません。ホストがユーザーにモジュールの再読み込みを促し、再読み込みでプログラムが起動し直されます。
+
 ## ドライバーを書く
 
 ドライバーは複数のモジュールを1つのプログラムにまとめたものです([ドライバープログラム](../README.ja.md#ドライバープログラム))。各モジュールを `BoxModule` で包み、まとめて起動します。
@@ -89,9 +125,11 @@ fn main() {
 
 ホストは読み込むモジュールごとに `--source=<id>` を付けて起動します。`serve_driver` はその 1 つのモジュールを提供します。
 
+`Driver` の `metadata` で宣言した設定は、内包するすべてのモジュールで共有され、ドライバーのカードに表示されます。モジュールは `Module::configure_driver` で受け取ります。これは `configure` より先に呼ばれます。モジュールが独自の設定を宣言することもできます。
+
 ## 例
 
-[`examples/demo.rs`](examples/demo.rs) は、ハードウェアなしで動くデモモジュールです。顎・笑顔・視線・瞬きを自動で動かします。
+[`examples/demo.rs`](examples/demo.rs) は、ハードウェアなしで動くデモモジュールです。顎・笑顔・視線・瞬きを自動で動かし、瞬きと視線の設定を持ちます。
 
 ```sh
 cargo build --release --example demo

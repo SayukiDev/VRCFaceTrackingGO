@@ -62,7 +62,28 @@ func (a *App) InstallModule() (string, error) {
 	return desc.Metadata.Name, nil
 }
 
-func (a *App) UninstallModule(id string) error { return a.svc.UninstallModule(id) }
+// UninstallModule removes a module or driver; deleteData also deletes its
+// stored settings.
+func (a *App) UninstallModule(id string, deleteData bool) error {
+	return a.svc.UninstallModule(id, deleteData)
+}
+
+// UninstallAllModules removes every module and driver; deleteData also
+// deletes all stored module settings.
+func (a *App) UninstallAllModules(deleteData bool) error {
+	return a.svc.UninstallAllModules(deleteData)
+}
+
+// GetModuleSettings returns the setting values of a module or driver.
+func (a *App) GetModuleSettings(id string) (map[string]any, error) {
+	return a.svc.ModuleSettings(id)
+}
+
+// SetModuleSettings saves the setting values of a module or driver and
+// returns them as stored. They apply after ReloadModules.
+func (a *App) SetModuleSettings(id string, values map[string]any) (map[string]any, error) {
+	return a.svc.SetModuleSettings(id, values)
+}
 
 func (a *App) GetTrackingAssignment() router.Assignment { return a.svc.TrackingAssignment() }
 

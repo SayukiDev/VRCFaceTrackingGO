@@ -7,7 +7,7 @@ import {
 import { Checkmark20Regular, ArrowRouting24Regular, ArrowRepeatAll24Regular, Color24Regular, PaintBrush24Regular, LocalLanguage24Regular, PlugConnected24Regular, Send24Regular, Timer24Regular, Warning24Regular, Info24Regular } from '@vicons/fluent'
 import {
   GetOscTarget, SetOscTarget, GetOscMode, SetOscMode, GetAllParametersRelevant, SetAllParametersRelevant, ForceReInit, ResetVRCFT,
-  GetMetadata, OpenURL, GetModuleTiming, SetModuleTiming, GetOutputMode, SetOutputMode,
+  GetMetadata, OpenURL, GetModuleTiming, SetModuleTiming, GetOutputMode, SetOutputMode, UninstallAllModules,
 } from '@go/app/app'
 import * as metadata from '@go/internal/metadata'
 import * as osc from '@go/internal/osc'
@@ -15,6 +15,7 @@ import * as settings from '@go/internal/settings'
 import { defaultSeed, useTheme, type ThemeMode } from '../composables/useTheme'
 import { useLocale, type LocaleMode } from '../i18n'
 import { usePlatform } from '../composables/usePlatform'
+import { useUninstallDialog } from '../composables/useUninstallDialog'
 import InfoCard from '../components/InfoCard.vue'
 
 const { t } = useI18n()
@@ -118,6 +119,21 @@ function setGremlin(v: boolean) {
 function setAllRelevant(v: boolean) {
   allRelevant.value = v
   void SetAllParametersRelevant(v)
+}
+
+const confirmUninstall = useUninstallDialog()
+
+// Removes every module and driver, after asking (also whether their saved
+// settings go too).
+function removeAllModules() {
+  confirmUninstall(t('settings.removeAllModulesConfirm'), async (deleteData) => {
+    try {
+      await UninstallAllModules(deleteData)
+      message.success(t('settings.removeAllModulesDone'))
+    } catch (e) {
+      message.error(String(e))
+    }
+  })
 }
 
 async function resetVRCFT() {
@@ -293,6 +309,11 @@ GetMetadata().then((v) => (meta.value = v))
             <div class="header">{{ t('settings.forceReInit') }}</div>
             <n-text depth="3">{{ t('settings.forceReInitDesc') }}</n-text>
             <template #aside><n-button :disabled="!gremlin" @click="ForceReInit()">{{ t('settings.reInit') }}</n-button></template>
+          </info-card>
+          <info-card>
+            <div class="header">{{ t('settings.removeAllModules') }}</div>
+            <n-text depth="3">{{ t('settings.removeAllModulesDesc') }}</n-text>
+            <template #aside><n-button :disabled="!gremlin" @click="removeAllModules">{{ t('settings.removeAll') }}</n-button></template>
           </info-card>
           <info-card>
             <div class="header">{{ t('settings.resetVRCFT') }}</div>

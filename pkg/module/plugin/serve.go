@@ -30,9 +30,11 @@ func Serve(mod adapter.Module) {
 func serveMain(desc Description, choose func(source string) (adapter.Module, error)) {
 	info := flag.Bool(InfoFlag, false, "print the module description as JSON and exit")
 	host := flag.Bool(HostFlag, false, "serve the VRCFaceTracking host over stdio (set by the host)")
-	var source string
+	settings := flag.String(SettingsFlag, "", "setting values of the module as JSON (set by the host)")
+	var source, driverSettings string
 	if desc.IsDriver() {
 		flag.StringVar(&source, SourceFlag, "", "ID of the module to serve (set by the host)")
+		flag.StringVar(&driverSettings, DriverSettingsFlag, "", "setting values of the driver as JSON (set by the host)")
 	}
 	flag.Parse()
 	if *info {
@@ -67,6 +69,13 @@ func serveMain(desc Description, choose func(source string) (adapter.Module, err
 	defer logger.Sync()
 	watchParent(logger)
 
+	if c, ok := mod.(adapter.DriverConfigurable); ok && desc.IsDriver() {
+		c.ConfigureDriver(resolveSettings(desc.Metadata.Settings, driverSettings, logger))
+	}
+	if c, ok := mod.(adapter.Configurable); ok {
+		c.Configure(resolveSettings(mod.Metadata().Settings, *settings, logger))
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &server{ctx: ctx, mod: mod, logger: logger, data: tracking.NewTrackingData()}
 	if err := s.serve(bufio.NewReader(stdin), stdout); err != nil {
@@ -78,6 +87,19 @@ func serveMain(desc Description, choose func(source string) (adapter.Module, err
 	if err := s.teardownSafe(); err != nil {
 		logger.Warn("Module teardown failed", zap.Error(err))
 	}
+}
+
+// resolveSettings decodes the setting values the host passed in raw and
+// completes them from defs. Without usable values (an older host passes
+// none) every setting has its default.
+func resolveSettings(defs []adapter.Setting, raw string, logger *zap.Logger) adapter.SettingValues {
+	var values map[string]any
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &values); err != nil {
+			logger.Warn("Ignoring unreadable settings", zap.Error(err))
+		}
+	}
+	return adapter.ResolveSettings(defs, values)
 }
 
 func describe(mod adapter.Module) Description {

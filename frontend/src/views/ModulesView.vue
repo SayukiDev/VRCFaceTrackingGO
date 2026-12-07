@@ -2,12 +2,12 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
-  NAlert, NButton, NButtonGroup, NCard, NCheckbox, NCollapseTransition, NEmpty, NFloatButton, NIcon, NImage, NPopconfirm, NSwitch,
+  NAlert, NButton, NButtonGroup, NCard, NCheckbox, NCollapseTransition, NEmpty, NFloatButton, NIcon, NImage, NSwitch,
   NRadioButton, NRadioGroup, NTag, NText, NSpace, NTooltip, useMessage,
 } from 'naive-ui'
 import {
   Add24Regular, ArrowUp24Regular, Checkmark20Regular, ArrowDown24Regular, ArrowSync24Regular, ChevronDown20Regular, Delete24Regular,
-  Info16Regular, Info24Regular, Open16Regular, Person16Regular,
+  Info16Regular, Info24Regular, Open16Regular, Person16Regular, Settings24Regular,
 } from '@vicons/fluent'
 import {
   GetDriverCatalog, GetModuleCatalog, GetModuleConfigDirty, InstallModule, OpenURL, ReloadModules, SetModuleEnabled, SetModuleOrder,
@@ -16,11 +16,14 @@ import {
 import type * as router from '@go/internal/router'
 import type * as service from '@go/internal/service'
 import { Events, useEvent } from '../composables/useBackend'
+import { useUninstallDialog } from '../composables/useUninstallDialog'
 import logo from '../assets/icon.png'
 import InfoCard from '../components/InfoCard.vue'
+import ModuleSettingsDialog, { type SettingsTarget } from '../components/ModuleSettingsDialog.vue'
 
 const { t } = useI18n()
 const message = useMessage()
+const confirmUninstall = useUninstallDialog()
 const modules = ref<router.Registered[]>([])
 // Drivers are listed on their own: they are never loaded, their modules are.
 const drivers = ref<service.Driver[]>([])
@@ -34,6 +37,8 @@ function iconsOf(icons: string[]) {
 // is in flight (cleared when the router reports the new module list).
 const dirty = ref(false)
 const reloading = ref(false)
+// The module or driver whose settings dialog is open.
+const editing = ref<SettingsTarget | null>(null)
 // IDs of the cards whose details are open.
 const expanded = ref(new Set<string>())
 
@@ -106,15 +111,18 @@ async function install() {
 }
 
 // Modules inside a driver cannot be uninstalled on their own; only the
-// driver (m is then a driver) can.
-async function uninstall(m: { id: string; name: string }) {
-  try {
-    await UninstallModule(m.id)
-    message.success(t('modules.uninstalled', { name: m.name }))
+// driver (m is then a driver) can. The dialog also asks whether the saved
+// settings go too.
+function uninstall(m: { id: string; name: string }, question: string) {
+  confirmUninstall(question, async (deleteData) => {
+    try {
+      await UninstallModule(m.id, deleteData)
+      message.success(t('modules.uninstalled', { name: m.name }))
+    } catch (e) {
+      message.error(String(e))
+    }
     await refresh()
-  } catch (e) {
-    message.error(String(e))
-  }
+  })
 }
 
 async function reload() {
@@ -185,21 +193,39 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
             <template #checked>{{ t('modules.enabled') }}</template>
             <template #unchecked>{{ t('modules.disabled') }}</template>
           </n-switch>
-          <!-- A plain span is the tooltip trigger: Naive popovers cannot use
-               another popover component (the popconfirm) as their trigger. -->
+          <!-- A plain span is the tooltip trigger: a disabled button fires no
+               pointer events. -->
+          <!-- A module without settings keeps the button, disabled, so the
+               controls of all cards line up. -->
+          <n-tooltip>
+            <template #trigger>
+              <span class="uninstall">
+                <n-button
+                  quaternary
+                  :aria-label="t('modules.settings')"
+                  :disabled="reloading || !m.settings?.length"
+                  @click="editing = { id: m.id, name: m.name, settings: m.settings }"
+                >
+                  <template #icon><n-icon><settings24-regular /></n-icon></template>
+                </n-button>
+              </span>
+              </template>
+            {{ m.settings?.length ? t('modules.settings') : t('modules.noSettings') }}
+          </n-tooltip>
           <!-- A module provided by a driver keeps the button, disabled: it can
                only be uninstalled together with its driver. -->
           <n-tooltip>
             <template #trigger>
               <span class="uninstall">
-                <n-popconfirm :disabled="!!m.driver" @positive-click="uninstall(m)">
-                  <template #trigger>
-                    <n-button quaternary type="error" :aria-label="t('modules.uninstall')" :disabled="reloading || !!m.driver">
-                      <template #icon><n-icon><delete24-regular /></n-icon></template>
-                    </n-button>
-                    </template>
-                  {{ t('modules.uninstallConfirm', { name: m.name }) }}
-                </n-popconfirm>
+                <n-button
+                  quaternary
+                  type="error"
+                  :aria-label="t('modules.uninstall')"
+                  :disabled="reloading || !!m.driver"
+                  @click="uninstall(m, t('modules.uninstallConfirm', { name: m.name }))"
+                >
+                  <template #icon><n-icon><delete24-regular /></n-icon></template>
+                </n-button>
               </span>
               </template>
             {{ m.driver ? t('modules.uninstallViaDriver', { name: driverName(m.driver) }) : t('modules.uninstall') }}
@@ -276,14 +302,30 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
           <n-tooltip>
             <template #trigger>
               <span class="uninstall">
-                <n-popconfirm @positive-click="uninstall(d)">
-                  <template #trigger>
-                    <n-button quaternary type="error" :aria-label="t('modules.uninstall')" :disabled="reloading">
-                      <template #icon><n-icon><delete24-regular /></n-icon></template>
-                    </n-button>
-                    </template>
-                  {{ t('modules.uninstallDriverConfirm', { name: d.name }) }}
-                </n-popconfirm>
+                <n-button
+                  quaternary
+                  :aria-label="t('modules.settings')"
+                  :disabled="reloading || !d.settings?.length"
+                  @click="editing = { id: d.id, name: d.name, settings: d.settings, driver: true }"
+                >
+                  <template #icon><n-icon><settings24-regular /></n-icon></template>
+                </n-button>
+              </span>
+              </template>
+            {{ d.settings?.length ? t('modules.settings') : t('modules.noSettings') }}
+          </n-tooltip>
+          <n-tooltip>
+            <template #trigger>
+              <span class="uninstall">
+                <n-button
+                  quaternary
+                  type="error"
+                  :aria-label="t('modules.uninstall')"
+                  :disabled="reloading"
+                  @click="uninstall(d, t('modules.uninstallDriverConfirm', { name: d.name }))"
+                >
+                  <template #icon><n-icon><delete24-regular /></n-icon></template>
+                </n-button>
               </span>
               </template>
             {{ t('modules.uninstall') }}
@@ -310,6 +352,8 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
         </n-collapse-transition>
       </n-card>
     </template>
+
+    <module-settings-dialog :target="editing" @close="editing = null" @saved="dirty = true" />
 
     <Teleport defer to="#page-actions">
       <n-tooltip>

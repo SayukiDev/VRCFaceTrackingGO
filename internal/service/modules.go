@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"go.uber.org/zap"
@@ -111,6 +112,9 @@ type Driver struct {
 	// UsageInstructions tell the user what to set up before using it.
 	UsageInstructions string   `json:"usageInstructions"`
 	Icons             []string `json:"icons"`
+	// Settings are the settings the driver declares, shared by its
+	// modules. Their values come from ModuleSettings.
+	Settings []adapter.Setting `json:"settings"`
 }
 
 // DriverCatalog returns the installed drivers.
@@ -128,6 +132,7 @@ func (s *Service) DriverCatalog() []Driver {
 			PageURL:           md.PageURL,
 			UsageInstructions: md.UsageInstructions,
 			Icons:             router.EncodeIcons(md.Icons),
+			Settings:          md.Settings,
 		})
 	}
 	return out
@@ -152,17 +157,121 @@ func (s *Service) InstallModule(ctx context.Context, path string) (plugin.Descri
 }
 
 // UninstallModule stops (if running) and removes an installed module or
-// driver. Modules inside a driver cannot be removed on their own.
-func (s *Service) UninstallModule(id string) error {
+// driver. Modules inside a driver cannot be removed on their own. With
+// deleteData the stored data of the program (and of every module of a
+// driver) is deleted too; otherwise it is kept for a later reinstall.
+func (s *Service) UninstallModule(id string, deleteData bool) error {
 	if info, ok := s.modules.Info(id); ok && info.Driver != "" {
 		return fmt.Errorf("module %s is part of driver %s and can only be uninstalled with it", id, info.Driver)
 	}
+	ids := s.programIDs(id)
 	s.unloadProgram(id)
 	if err := s.modules.Uninstall(id); err != nil {
 		return err
 	}
 	s.modulesInstalledChanged()
-	return nil
+	if !deleteData {
+		return nil
+	}
+	var errs []error
+	for _, id := range ids {
+		errs = append(errs, s.data.Remove(id))
+	}
+	return errors.Join(errs...)
+}
+
+// UninstallAllModules stops and removes every installed module and driver.
+// With deleteData all module data is deleted too, including what earlier
+// uninstalls left behind. It removes as much as it can and reports what
+// failed.
+func (s *Service) UninstallAllModules(deleteData bool) error {
+	s.logger.Info("Uninstalling all modules...", zap.Bool("deleteData", deleteData))
+	var programs []string
+	for _, d := range s.modules.Drivers() {
+		programs = append(programs, d.ID)
+	}
+	for _, info := range s.modules.Installed() {
+		if info.Driver == "" {
+			programs = append(programs, info.ID)
+		}
+	}
+	var errs []error
+	for _, id := range programs {
+		s.unloadProgram(id)
+		errs = append(errs, s.modules.Uninstall(id))
+	}
+	s.modulesInstalledChanged()
+	if deleteData {
+		errs = append(errs, s.data.RemoveAll())
+	}
+	return errors.Join(errs...)
+}
+
+// programIDs returns every ID of the installed program id: the module, or
+// a driver and its modules.
+func (s *Service) programIDs(id string) []string {
+	ids := []string{id}
+	for _, d := range s.modules.Drivers() {
+		if d.ID == id {
+			for _, m := range d.Modules {
+				ids = append(ids, m.ID)
+			}
+		}
+	}
+	return ids
+}
+
+// settingDefs returns the settings the installed module or driver id
+// declares.
+func (s *Service) settingDefs(id string) ([]adapter.Setting, error) {
+	if info, ok := s.modules.Info(id); ok {
+		return info.Metadata.Settings, nil
+	}
+	for _, d := range s.modules.Drivers() {
+		if d.ID == id {
+			return d.Metadata.Settings, nil
+		}
+	}
+	return nil, fmt.Errorf("unknown module %q", id)
+}
+
+// storedModuleSettings returns the saved setting values of id as they are
+// on disk. Values that cannot be read count as not saved, so the module
+// runs with its defaults.
+func (s *Service) storedModuleSettings(id string) map[string]any {
+	values, err := s.data.Settings(id)
+	if err != nil {
+		s.logger.Warn("Failed to read module settings; using the defaults", zap.String("id", id), zap.Error(err))
+	}
+	return values
+}
+
+// ModuleSettings returns the value of every setting the module or driver
+// id declares: what the user saved, or the default.
+func (s *Service) ModuleSettings(id string) (map[string]any, error) {
+	defs, err := s.settingDefs(id)
+	if err != nil {
+		return nil, err
+	}
+	return adapter.ResolveSettings(defs, s.storedModuleSettings(id)), nil
+}
+
+// SetModuleSettings saves the setting values of the module or driver id
+// and returns them as stored: invalid values fall back to the default and
+// numbers are moved into range. Running modules are left alone; they get
+// the new values the next time they are loaded (ReloadModules).
+func (s *Service) SetModuleSettings(id string, values map[string]any) (map[string]any, error) {
+	defs, err := s.settingDefs(id)
+	if err != nil {
+		return nil, err
+	}
+	resolved := adapter.ResolveSettings(defs, values)
+	if err := s.data.SaveSettings(id, resolved); err != nil {
+		return nil, fmt.Errorf("save settings of %s: %w", id, err)
+	}
+	s.moduleConfigDirty.Store(true)
+	s.logger.Info("Module settings changed; reload modules to apply", zap.String("id", id))
+	return resolved, nil
 }
 
 // unloadProgram stops the running modules of the installed program with

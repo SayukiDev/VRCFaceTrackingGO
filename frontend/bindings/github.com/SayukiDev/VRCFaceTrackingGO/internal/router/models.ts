@@ -5,6 +5,10 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as adapter$0 from "../../pkg/module/adapter/models.js";
+
 /**
  * Assignment manually picks the module for each tracking kind. An empty ID
  * leaves that kind to the priority list. It lives only as long as the
@@ -143,6 +147,12 @@ export class Registered {
     "eyeActive": boolean;
     "expressionActive": boolean;
 
+    /**
+     * Settings are the settings the module declares. Their values are kept
+     * outside the router (service.ModuleSettings).
+     */
+    "settings": adapter$0.Setting[];
+
     /** Creates a new Registered instance. */
     constructor($$source: Partial<Registered> = {}) {
         if (!("id" in $$source)) {
@@ -205,6 +215,9 @@ export class Registered {
         if (!("expressionActive" in $$source)) {
             this["expressionActive"] = false;
         }
+        if (!("settings" in $$source)) {
+            this["settings"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -214,9 +227,13 @@ export class Registered {
      */
     static createFrom($$source: any = {}): Registered {
         const $$createField7_0 = $$createType0;
+        const $$createField20_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("icons" in $$parsedSource) {
             $$parsedSource["icons"] = $$createField7_0($$parsedSource["icons"]);
+        }
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField20_0($$parsedSource["settings"]);
         }
         return new Registered($$parsedSource as Partial<Registered>);
     }
@@ -224,3 +241,5 @@ export class Registered {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = adapter$0.Setting.createFrom;
+const $$createType2 = $Create.Array($$createType1);

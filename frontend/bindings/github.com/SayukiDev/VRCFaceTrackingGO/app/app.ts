@@ -107,21 +107,30 @@ export function GetModuleConfigDirty(): $CancellablePromise<boolean> {
     return $Call.ByID(178209646);
 }
 
+/**
+ * GetModuleSettings returns the setting values of a module or driver.
+ */
+export function GetModuleSettings(id: string): $CancellablePromise<{ [_ in string]?: any }> {
+    return $Call.ByID(2682875405, id).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
 export function GetModuleTiming(): $CancellablePromise<settings$0.Timing> {
     return $Call.ByID(123002890).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
 export function GetModules(): $CancellablePromise<router$0.ModuleInfo[]> {
     return $Call.ByID(2237556809).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType11($result);
     });
 }
 
 export function GetMutations(): $CancellablePromise<mixer$0.StageState[]> {
     return $Call.ByID(2546389204).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -138,13 +147,13 @@ export function GetOscMode(): $CancellablePromise<string> {
 
 export function GetOscStatus(): $CancellablePromise<service$0.OscStatus> {
     return $Call.ByID(2759346853).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
 export function GetOscTarget(): $CancellablePromise<osc$0.Target> {
     return $Call.ByID(726227894).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
@@ -158,7 +167,7 @@ export function GetOutputMode(): $CancellablePromise<string> {
 
 export function GetParameterStats(): $CancellablePromise<sender$0.ParameterStats> {
     return $Call.ByID(2699303386).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -179,7 +188,7 @@ export function GetTheme(): $CancellablePromise<string> {
 
 export function GetTrackingAssignment(): $CancellablePromise<router$0.Assignment> {
     return $Call.ByID(1630669780).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType17($result);
     });
 }
 
@@ -245,6 +254,16 @@ export function SetModuleEnabled(id: string, enabled: boolean): $CancellableProm
 
 export function SetModuleOrder(order: string[]): $CancellablePromise<void> {
     return $Call.ByID(1221671316, order);
+}
+
+/**
+ * SetModuleSettings saves the setting values of a module or driver and
+ * returns them as stored. They apply after ReloadModules.
+ */
+export function SetModuleSettings(id: string, values: { [_ in string]?: any }): $CancellablePromise<{ [_ in string]?: any }> {
+    return $Call.ByID(2262821313, id, values).then(($result: any) => {
+        return $$createType8($result);
+    });
 }
 
 export function SetModuleTiming(t: settings$0.Timing): $CancellablePromise<void> {
@@ -324,8 +343,20 @@ export function SetUseSystemAccent(use: boolean): $CancellablePromise<void> {
     return $Call.ByID(1591592392, use);
 }
 
-export function UninstallModule(id: string): $CancellablePromise<void> {
-    return $Call.ByID(1299449362, id);
+/**
+ * UninstallAllModules removes every module and driver; deleteData also
+ * deletes all stored module settings.
+ */
+export function UninstallAllModules(deleteData: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4109982954, deleteData);
+}
+
+/**
+ * UninstallModule removes a module or driver; deleteData also deletes its
+ * stored settings.
+ */
+export function UninstallModule(id: string, deleteData: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1299449362, id, deleteData);
 }
 
 // Private type creation functions
@@ -337,12 +368,13 @@ const $$createType4 = $Create.Array($$createType3);
 const $$createType5 = metadata$0.Metadata.createFrom;
 const $$createType6 = router$0.Registered.createFrom;
 const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = settings$0.Timing.createFrom;
-const $$createType9 = router$0.ModuleInfo.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = mixer$0.StageState.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = service$0.OscStatus.createFrom;
-const $$createType14 = osc$0.Target.createFrom;
-const $$createType15 = sender$0.ParameterStats.createFrom;
-const $$createType16 = router$0.Assignment.createFrom;
+const $$createType8 = $Create.Map($Create.Any, $Create.Any);
+const $$createType9 = settings$0.Timing.createFrom;
+const $$createType10 = router$0.ModuleInfo.createFrom;
+const $$createType11 = $Create.Array($$createType10);
+const $$createType12 = mixer$0.StageState.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = service$0.OscStatus.createFrom;
+const $$createType15 = osc$0.Target.createFrom;
+const $$createType16 = sender$0.ParameterStats.createFrom;
+const $$createType17 = router$0.Assignment.createFrom;

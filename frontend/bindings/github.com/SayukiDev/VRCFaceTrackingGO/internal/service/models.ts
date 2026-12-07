@@ -8,6 +8,9 @@ import { Create as $Create } from "@wailsio/runtime";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as osc$0 from "../osc/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as adapter$0 from "../../pkg/module/adapter/models.js";
 
 /**
  * Driver describes an installed driver for the Modules page. A driver is
@@ -26,6 +29,12 @@ export class Driver {
      */
     "usageInstructions": string;
     "icons": string[];
+
+    /**
+     * Settings are the settings the driver declares, shared by its
+     * modules. Their values come from ModuleSettings.
+     */
+    "settings": adapter$0.Setting[];
 
     /** Creates a new Driver instance. */
     constructor($$source: Partial<Driver> = {}) {
@@ -53,6 +62,9 @@ export class Driver {
         if (!("icons" in $$source)) {
             this["icons"] = [];
         }
+        if (!("settings" in $$source)) {
+            this["settings"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -62,9 +74,13 @@ export class Driver {
      */
     static createFrom($$source: any = {}): Driver {
         const $$createField7_0 = $$createType0;
+        const $$createField8_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("icons" in $$parsedSource) {
             $$parsedSource["icons"] = $$createField7_0($$parsedSource["icons"]);
+        }
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField8_0($$parsedSource["settings"]);
         }
         return new Driver($$parsedSource as Partial<Driver>);
     }
@@ -124,3 +140,5 @@ export class OscStatus {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = adapter$0.Setting.createFrom;
+const $$createType2 = $Create.Array($$createType1);

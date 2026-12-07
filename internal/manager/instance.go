@@ -37,6 +37,9 @@ type Instance struct {
 	manager *Manager
 	logger  *zap.Logger
 	info    Info
+	// opts is what the program was started with. A restart reuses it, so
+	// settings changed since then wait for the next load.
+	opts    plugin.Options
 	granted adapter.Support
 	// conn is only replaced by the loop goroutine, and only read by Stop
 	// after the loop ended.
@@ -56,7 +59,7 @@ type Instance struct {
 	stopOnce sync.Once
 }
 
-func newInstance(m *Manager, info Info, conn plugin.Conn, granted adapter.Support) *Instance {
+func newInstance(m *Manager, info Info, opts plugin.Options, conn plugin.Conn, granted adapter.Support) *Instance {
 	logger := m.logger.With(zap.String("module", info.Metadata.Name))
 	if info.Driver != "" {
 		logger = logger.With(zap.String("driver", info.Driver))
@@ -65,6 +68,7 @@ func newInstance(m *Manager, info Info, conn plugin.Conn, granted adapter.Suppor
 		manager: m,
 		logger:  logger,
 		info:    info,
+		opts:    opts,
 		granted: granted,
 		conn:    conn,
 		done:    make(chan struct{}),
@@ -227,7 +231,7 @@ func (i *Instance) poll(ctx context.Context) error {
 
 // restart starts the program again and asks for what it had before.
 func (i *Instance) restart(ctx context.Context) error {
-	conn, err := i.manager.launch(i.info.Path, i.info.source())
+	conn, err := i.manager.launch(i.info.Path, i.opts)
 	if err != nil {
 		return err
 	}

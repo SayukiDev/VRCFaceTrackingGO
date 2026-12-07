@@ -2,9 +2,21 @@
   "name": "PicoFacialBridge",
   "description": "Provides face and eye tracking for the PICO 4 Pro / Enterprise through PicoFacialBridge or PicoFacialDataDaemon",
   "author": "SayukiDev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "pageUrl": "https://github.com/WolalaQAQ/PicoFacialBridge",
-  "usageInstructions": "Start PicoFacialBridge on the headset, keep the headset and this PC on the same network and allow UDP port 9030 in the firewall. If the headset is not found, set the PICOFACIALBRIDGE_IP environment variable to its IP address",
+  "usageInstructions": "Start PicoFacialBridge on the headset, keep the headset and this PC on the same network and allow UDP port 9030 in the firewall. If the headset is not found, enter its IP address in the settings of this module",
   "icons": ["picofacialbridge.png"],
-  "platforms": ["windows", "linux", "darwin"]
+  "platforms": ["windows", "linux", "darwin"],
+  "settings": [
+    {
+      "key": "ip",
+      "type": "string",
+      "label": {"en": "Headset IP address", "ja": "ヘッドセットの IP アドレス"},
+      "description": {
+        "en": "Leave empty to find the headset automatically. Enter its IPv4 address if it is not found",
+        "ja": "空欄ならヘッドセットを自動で探します。見つからない場合は IPv4 アドレスを入力します"
+      },
+      "default": ""
+    }
+  ]
 }

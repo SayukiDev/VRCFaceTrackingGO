@@ -27,9 +27,22 @@ type Module struct {
 	logger  *zap.Logger
 	granted adapter.Support
 	start   time.Time
+	// speed scales the animation; it is a setting of the driver.
+	speed float64
 }
 
-var _ adapter.Module = (*Module)(nil)
+var (
+	_ adapter.Module             = (*Module)(nil)
+	_ adapter.DriverConfigurable = (*Module)(nil)
+)
+
+// ConfigureDriver receives the settings the driver declares in
+// metadata.json, which all of its modules share. It is called once, before
+// Initialize. A module with settings of its own declares them in its
+// Metadata and implements adapter.Configurable as well.
+func (m *Module) ConfigureDriver(values adapter.SettingValues) {
+	m.speed = values.Float("speed")
+}
 
 func (m *Module) ID() string { return m.id }
 
@@ -55,7 +68,7 @@ func (m *Module) Initialize(_ context.Context, logger *zap.Logger, avail adapter
 }
 
 func (m *Module) Update(_ context.Context, data *tracking.TrackingData) error {
-	t := time.Since(m.start).Seconds()
+	t := time.Since(m.start).Seconds() * m.speed
 
 	if m.granted.Expression {
 		data.Shapes[tracking.JawOpen].Weight = float32(0.4 + 0.4*math.Sin(t*2))
