@@ -51,6 +51,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The application, the installer and the Linux packages take their
+      # version from build/config.yml. Set it from the release tag so they
+      # cannot lag behind it (v0.1.2 shipped as 0.1.1).
+      - name: Set the version from the release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The release tag $TAG is not vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          sed -i.bak -E "s/^(  version: *\")[^\"]*(\".*)\$/\1$version\2/" build/config.yml
+          rm build/config.yml.bak
+          grep -q "^  version: \"$version\"" build/config.yml
+
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
