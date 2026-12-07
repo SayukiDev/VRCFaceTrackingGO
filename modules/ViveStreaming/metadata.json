@@ -1,0 +1,11 @@
+{
+  "name": "ViveStreaming",
+  "description": "Provides eye and face tracking for VIVE Focus Vision, VIVE XR Elite and VIVE Focus 3 through VIVE Hub or VIVE Business Streaming",
+  "author": "SayukiDev",
+  "version": "1.0.0",
+  "pageUrl": "https://github.com/ViveSoftware/ViveStreamingFaceTrackingModule",
+  "usageInstructions": "Needs VIVE Business Streaming 1.15.5 or VIVE Hub 1.6.6 or later and the Microsoft Visual C++ Redistributable (x64). Turn on 'Streaming avatar data to VRChat via OSC' in the VIVE Hub console, then start streaming",
+  "icons": ["vbs_xre.png"],
+  "platforms": ["windows"],
+  "format": "vfgmodf"
+}

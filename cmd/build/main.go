@@ -6,10 +6,13 @@
 //
 // It builds every modules/<id> whose metadata.json lists the current OS in
 // "platforms" into build/bin/modules/<id>.<GOOS>.<GOARCH>.vfgmod. A module
+// whose metadata.json sets "format": "vfgmodf" is packed as the module
+// archive build/bin/modules/<id>.<GOOS>.<GOARCH>.vfgmodf instead: the
+// program as index.vfgmod, the module's LICENSE and the contents of
+// modules/<id>/bundle/all and modules/<id>/bundle/<GOOS>_<GOARCH>. A module
 // that is a .NET project (modules/<id>/<id>.csproj) is published with the
-// dotnet CLI instead and packed as the module archive
-// build/bin/modules/<id>.<GOOS>.<GOARCH>.vfgmodf; it is skipped when dotnet
-// is not installed. It then writes the installer's module sections
+// dotnet CLI and always packed as a module archive; it is skipped when
+// dotnet is not installed. It then writes the installer's module sections
 // (build/windows/nsis/modules.nsh) from their metadata.json, regenerates the build assets (version info,
 // manifests, installer defines) from build/config.yml with "wails3 task
 // common:update:build-assets", and then builds the application with the
@@ -42,9 +45,14 @@ const (
 	modulesDir         = "modules"
 	moduleMetadataFile = "metadata.json"
 	moduleOutDir       = "build/bin/modules"
-	nsisInclude        = "build/windows/nsis/modules.nsh"
-	metadataFile       = "build/config.yml"
-	moduleLDFlags      = "-s -w"
+	// installerStageDir holds the module archives extracted for the NSIS
+	// installer, which copies them as folders.
+	installerStageDir = "build/bin/modules/installer"
+	// bundleDir holds the files a module archive ships next to its program.
+	bundleDir     = "bundle"
+	nsisInclude   = "build/windows/nsis/modules.nsh"
+	metadataFile  = "build/config.yml"
+	moduleLDFlags = "-s -w"
 )
 
 func main() {
@@ -126,6 +134,8 @@ type module struct {
 	meta adapter.Metadata
 	// archive is set for a module archive (.vfgmodf).
 	archive bool
+	// installer is set for modules the NSIS installer includes.
+	installer bool
 }
 
 // buildModules builds every modules/<id> that is a main package and whose
@@ -151,6 +161,10 @@ func buildModules(arch string) ([]module, error) {
 		if err != nil {
 			return nil, fmt.Errorf("module %s: %w", id, err)
 		}
+		archive, err := meta.Archive()
+		if err != nil {
+			return nil, fmt.Errorf("module %s: %w", id, err)
+		}
 		if !meta.SupportsPlatform(runtime.GOOS) {
 			fmt.Printf("Skipping module %s (platforms: %s)\n", id, strings.Join(meta.Platforms, ", "))
 			continue
@@ -168,16 +182,76 @@ func buildModules(arch string) ([]module, error) {
 			built = append(built, module{id: id, path: out, meta: meta, archive: true})
 			continue
 		}
+		if archive {
+			out := filepath.Join(moduleOutDir, id+plugin.PlatformFolderSuffix(runtime.GOOS, arch))
+			fmt.Printf("Building module %s -> %s\n", id, out)
+			if err := buildGoArchive(id, src, arch, out); err != nil {
+				return nil, fmt.Errorf("build module %s: %w", id, err)
+			}
+			built = append(built, module{id: id, path: out, meta: meta, archive: true, installer: true})
+			continue
+		}
 		out := filepath.Join(moduleOutDir, id+plugin.PlatformSuffix(runtime.GOOS, arch))
 		fmt.Printf("Building module %s -> %s\n", id, out)
-		build := exec.Command("go", "build", "-ldflags="+moduleLDFlags, "-o", out, "./"+modulesDir+"/"+id)
-		build.Env = append(os.Environ(), "GOARCH="+arch)
-		if err := runExec(build); err != nil {
+		if err := goBuild(id, arch, out); err != nil {
 			return nil, fmt.Errorf("build module %s: %w", id, err)
 		}
-		built = append(built, module{id: id, path: out, meta: meta})
+		built = append(built, module{id: id, path: out, meta: meta, installer: true})
 	}
 	return built, nil
+}
+
+func goBuild(id, arch, out string) error {
+	build := exec.Command("go", "build", "-ldflags="+moduleLDFlags, "-o", out, "./"+modulesDir+"/"+id)
+	build.Env = append(os.Environ(), "GOARCH="+arch)
+	return runExec(build)
+}
+
+// buildGoArchive builds the Go module in src for arch and packs it as the
+// module archive out with its LICENSE and bundled files.
+func buildGoArchive(id, src, arch, out string) error {
+	tmp, err := os.MkdirTemp("", "vfgmod-"+id+"-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	if err := goBuild(id, arch, filepath.Join(tmp, plugin.FolderEntry)); err != nil {
+		return err
+	}
+	if license := filepath.Join(src, "LICENSE"); exists(license) {
+		data, err := os.ReadFile(license)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(tmp, "LICENSE"), data, 0o644); err != nil {
+			return err
+		}
+	}
+	// CopyFS fails on a file that already exists, so a name used twice is
+	// reported instead of silently replaced.
+	for _, dir := range []string{"all", runtime.GOOS + "_" + arch} {
+		dir = filepath.Join(src, bundleDir, dir)
+		if !exists(dir) {
+			continue
+		}
+		if err := os.CopyFS(tmp, os.DirFS(dir)); err != nil {
+			return fmt.Errorf("bundle %s: %w", dir, err)
+		}
+	}
+	return packArchive(tmp, out)
+}
+
+// packArchive zips the contents of dir as the module archive out.
+func packArchive(dir, out string) error {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	f, err := os.Create(out)
+	if err != nil {
+		return err
+	}
+	w := zip.NewWriter(f)
+	return errors.Join(w.AddFS(os.DirFS(dir)), w.Close(), f.Close())
 }
 
 func exists(path string) bool {
@@ -213,15 +287,7 @@ func buildDotnetModule(id, project, arch, out string) error {
 	if err := os.Rename(filepath.Join(tmp, exe), filepath.Join(tmp, plugin.FolderEntry)); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-		return err
-	}
-	f, err := os.Create(out)
-	if err != nil {
-		return err
-	}
-	w := zip.NewWriter(f)
-	return errors.Join(w.AddFS(os.DirFS(tmp)), w.Close(), f.Close())
+	return packArchive(tmp, out)
 }
 
 // installModules copies the modules to where the application looks for
@@ -274,17 +340,34 @@ func installArchive(dir string, m module) error {
 var nsisString = strings.NewReplacer(`$`, `$$`, `"`, `$\"`, "\r", "", "\n", `$\n`)
 
 // writeNSISInclude writes the installer sections and component page
-// descriptions for the modules; project.nsi includes the file.
+// descriptions for the modules; project.nsi includes the file. Module
+// archives are extracted into installerStageDir, and the installer copies
+// the folder as the application would install it.
 func writeNSISInclude(modules []module) error {
 	var b strings.Builder
 	b.WriteString("; Generated by cmd/build. Do not edit.\n\n")
-	// The installer copies single module programs; module archives are
-	// installed from the Modules page.
-	modules = slices.DeleteFunc(slices.Clone(modules), func(m module) bool { return m.archive })
+	// .NET modules need a runtime the installer does not check for; they
+	// are installed from the Modules page.
+	modules = slices.DeleteFunc(slices.Clone(modules), func(m module) bool { return !m.installer })
+	if err := os.RemoveAll(installerStageDir); err != nil {
+		return err
+	}
 	b.WriteString("!macro moduleSections\n")
 	for _, m := range modules {
 		fmt.Fprintf(&b, "    Section \"%s\" %s\n", nsisString.Replace(m.meta.Name), sectionID(m.id))
-		fmt.Fprintf(&b, "        !insertmacro installModule \"%s\"\n", filepath.Base(m.path))
+		if m.archive {
+			folder := filepath.Base(m.path)
+			dst := filepath.Join(installerStageDir, folder)
+			if err := os.MkdirAll(dst, 0o755); err != nil {
+				return err
+			}
+			if err := format.Extract(m.path, dst); err != nil {
+				return fmt.Errorf("stage module %s: %w", m.id, err)
+			}
+			fmt.Fprintf(&b, "        !insertmacro installModuleFolder \"%s\"\n", folder)
+		} else {
+			fmt.Fprintf(&b, "        !insertmacro installModule \"%s\"\n", filepath.Base(m.path))
+		}
 		b.WriteString("    SectionEnd\n")
 	}
 	b.WriteString("!macroend\n\n")

@@ -32,6 +32,7 @@ It receives eye and face tracking from tracking modules and sends it to VRChat o
 | [PicoFacialBridge](modules/PicoFacialBridge) | PICO 4 Pro / Enterprise through [PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge) | Windows, Linux, macOS | [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) |
 | [SteamLink](modules/SteamLink) | Meta Quest through Steam Link | Windows | [LinkFT](https://github.com/ykeara/LinkFT) |
 | [VirtualDesktop](modules/VirtualDesktop) | Quest Pro etc. through Virtual Desktop | Windows | [VirtualDesktop.VRCFaceTracking](https://github.com/guygodin/VirtualDesktop.VRCFaceTracking) |
+| [ViveStreaming](modules/ViveStreaming) | VIVE Focus Vision / XR Elite / Focus 3 through VIVE Hub or VIVE Business Streaming | Windows | [ViveStreamingFaceTrackingModule](https://github.com/ViveSoftware/ViveStreamingFaceTrackingModule) |
 | [VRCFTPicoModule](modules/VRCFTPicoModule) | PICO 4 Pro / Enterprise | Windows | [VRCFTPicoModule](https://github.com/lonelyicer/VRCFTPicoModule) |
 | [WiVRn](modules/WiVRn) | Headsets with face tracking through [WiVRn](https://github.com/WiVRn/WiVRn) | Linux | - |
 

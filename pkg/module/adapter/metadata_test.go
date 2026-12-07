@@ -31,3 +31,15 @@ func TestSupportsPlatformEmpty(t *testing.T) {
 		t.Fatal("empty platforms must mean every platform")
 	}
 }
+
+func TestMetadataArchive(t *testing.T) {
+	for format, want := range map[string]bool{"": false, FormatProgram: false, FormatArchive: true} {
+		got, err := Metadata{Format: format}.Archive()
+		if err != nil || got != want {
+			t.Errorf("format %q: got %v, %v", format, got, err)
+		}
+	}
+	if _, err := (Metadata{Format: "zip"}).Archive(); err == nil {
+		t.Error("unknown format must fail")
+	}
+}

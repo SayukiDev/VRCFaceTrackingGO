@@ -72,7 +72,7 @@ go get github.com/SayukiDev/VRCFaceTrackingGO@latest
    go build -ldflags="-s -w" -o MyModule.windows.amd64.vfgmod .
    ```
 
-このリポジトリ内のモジュールは `modules/<id>` に置き、`go run ./cmd/build` でビルドします。`platforms` の判定とインストーラーへの追加もこのコマンドが行います。
+このリポジトリ内のモジュールは `modules/<id>` に置き、`go run ./cmd/build` でビルドします。`platforms` の判定とインストーラーへの追加もこのコマンドが行います。プログラムの隣にファイルが必要なモジュールは、`metadata.json` に `"format": "vfgmodf"` を書き、ファイルを `modules/<id>/bundle/all`(全プラットフォーム)か `modules/<id>/bundle/<GOOS>_<GOARCH>`(そのプラットフォームだけ。例: `bundle/windows_amd64`)に置きます。このコマンドは、プログラム(`index.vfgmod`)、それらのファイル、モジュールの `LICENSE` をまとめたモジュールアーカイブを作ります。
 
 ## ドライバーを書く
 

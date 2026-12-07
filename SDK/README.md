@@ -121,6 +121,9 @@ device.
   `linux`, `darwin`) the module is built and distributed for. It is
   optional; an empty list means every platform. `go run ./cmd/build` skips
   modules that do not list the current OS.
+- `format` is how `go run ./cmd/build` packs a module of this repository:
+  `vfgmod` (the default when omitted) for a single program file, `vfgmodf`
+  for a module archive. The host ignores it.
 - `supported` states what the module can provide before it is initialised.
 - The host waits at most 5 seconds for `--info`. It re-reads the
   description only when the file's size or modification time changes.

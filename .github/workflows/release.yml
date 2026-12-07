@@ -92,7 +92,7 @@ jobs:
         run: |
           mkdir -p dist/modules
           cp "build/bin/$APP_NAME" THIRD_PARTY_NOTICES.md dist/
-          cp build/bin/modules/*.vfgmod dist/modules/ 2>/dev/null || true
+          cp build/bin/modules/*.vfgmod build/bin/modules/*.vfgmodf dist/modules/ 2>/dev/null || true
           rmdir dist/modules 2>/dev/null || true
           (cd dist && zip -r "../$ZIP_NAME" .)
           mkdir -p packages
@@ -108,25 +108,28 @@ jobs:
           mkdir -p dist/modules
           cp -R "build/bin/$APP_NAME.app" dist/
           cp THIRD_PARTY_NOTICES.md dist/
-          cp build/bin/modules/*.vfgmod dist/modules/ 2>/dev/null || true
+          cp build/bin/modules/*.vfgmod build/bin/modules/*.vfgmodf dist/modules/ 2>/dev/null || true
           rmdir dist/modules 2>/dev/null || true
           # ditto keeps the app bundle's symlinks and permissions.
           ditto -c -k dist "$ZIP_NAME"
 
-      # The module programs sit at the root of the ZIP. Skipped when no
-      # module supports the platform.
+      # The module programs and module archives sit at the root of the ZIP.
+      # Skipped when no module supports the platform.
       - name: Pack the modules (Windows)
-        if: runner.os == 'Windows' && hashFiles('build/bin/modules/*.vfgmod') != ''
+        if: runner.os == 'Windows' && hashFiles('build/bin/modules/*.vfgmod', 'build/bin/modules/*.vfgmodf') != ''
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force packages | Out-Null
-          Compress-Archive -Path build/bin/modules/*.vfgmod -DestinationPath "packages/modules-${{ matrix.platform }}.zip"
+          # A wildcard that matches nothing fails Compress-Archive, so list the files first.
+          $files = Get-ChildItem build/bin/modules -File | Where-Object { $_.Extension -in '.vfgmod', '.vfgmodf' }
+          Compress-Archive -Path $files.FullName -DestinationPath "packages/modules-${{ matrix.platform }}.zip"
 
       - name: Pack the modules (Linux / macOS)
-        if: runner.os != 'Windows' && hashFiles('build/bin/modules/*.vfgmod') != ''
+        if: runner.os != 'Windows' && hashFiles('build/bin/modules/*.vfgmod', 'build/bin/modules/*.vfgmodf') != ''
         run: |
+          shopt -s nullglob
           mkdir -p packages
-          zip -j "packages/modules-${{ matrix.platform }}.zip" build/bin/modules/*.vfgmod
+          zip -j "packages/modules-${{ matrix.platform }}.zip" build/bin/modules/*.vfgmod build/bin/modules/*.vfgmodf
 
       - name: Upload to the release
         env:

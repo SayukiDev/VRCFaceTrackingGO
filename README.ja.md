@@ -32,6 +32,7 @@
 | [PicoFacialBridge](modules/PicoFacialBridge) | [PicoFacialBridge](https://github.com/WolalaQAQ/PicoFacialBridge) 経由の PICO 4 Pro / Enterprise | Windows、Linux、macOS | [UnifiedPicoModule](https://github.com/WolalaQAQ/UnifiedPicoModule) |
 | [SteamLink](modules/SteamLink) | Steam Link 経由の Meta Quest | Windows | [LinkFT](https://github.com/ykeara/LinkFT) |
 | [VirtualDesktop](modules/VirtualDesktop) | Virtual Desktop 経由の Quest Pro など | Windows | [VirtualDesktop.VRCFaceTracking](https://github.com/guygodin/VirtualDesktop.VRCFaceTracking) |
+| [ViveStreaming](modules/ViveStreaming) | VIVE Hub / VIVE Business Streaming 経由の VIVE Focus Vision / XR Elite / Focus 3 | Windows | [ViveStreamingFaceTrackingModule](https://github.com/ViveSoftware/ViveStreamingFaceTrackingModule) |
 | [VRCFTPicoModule](modules/VRCFTPicoModule) | PICO 4 Pro / Enterprise | Windows | [VRCFTPicoModule](https://github.com/lonelyicer/VRCFTPicoModule) |
 | [WiVRn](modules/WiVRn) | [WiVRn](https://github.com/WiVRn/WiVRn) 経由のフェイストラッキング対応ヘッドセット | Linux | - |
 

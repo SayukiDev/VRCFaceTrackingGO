@@ -5,6 +5,7 @@ package adapter
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"go.uber.org/zap"
@@ -58,11 +59,35 @@ type Metadata struct {
 	// Platforms lists the operating systems (GOOS values such as
 	// "windows") the module is built and distributed for. Empty means all.
 	Platforms []string `json:"platforms,omitempty"`
+	// Format is how the module is built and distributed: FormatProgram
+	// (also when empty) or FormatArchive.
+	Format string `json:"format,omitempty"`
 }
+
+// Distribution formats of a module (Metadata.Format).
+const (
+	// FormatProgram is a single program file <id>.<GOOS>.<GOARCH>.vfgmod.
+	FormatProgram = "vfgmod"
+	// FormatArchive is a module archive <id>.<GOOS>.<GOARCH>.vfgmodf: a zip
+	// file with the program as index.vfgmod and the files it needs.
+	FormatArchive = "vfgmodf"
+)
 
 // SupportsPlatform reports whether the module is meant for the GOOS goos.
 func (m Metadata) SupportsPlatform(goos string) bool {
 	return len(m.Platforms) == 0 || slices.Contains(m.Platforms, goos)
+}
+
+// Archive reports whether the module is distributed as a module archive.
+// It fails for an unknown Format.
+func (m Metadata) Archive() (bool, error) {
+	switch m.Format {
+	case "", FormatProgram:
+		return false, nil
+	case FormatArchive:
+		return true, nil
+	}
+	return false, fmt.Errorf("unknown format %q (want %q or %q)", m.Format, FormatProgram, FormatArchive)
 }
 
 // Module is implemented by every tracking backend.

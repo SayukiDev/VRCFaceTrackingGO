@@ -85,7 +85,12 @@ go get github.com/SayukiDev/VRCFaceTrackingGO@latest
 
 Modules inside this repository live in `modules/<id>` and are built with
 `go run ./cmd/build`, which also reads `platforms` and adds them to the
-installer.
+installer. A module that needs files next to its program sets
+`"format": "vfgmodf"` in `metadata.json` and puts them in
+`modules/<id>/bundle/all` (every platform) or
+`modules/<id>/bundle/<GOOS>_<GOARCH>` (one platform, e.g.
+`bundle/windows_amd64`). The command then packs it as a module archive
+with the program as `index.vfgmod`, those files and the module's `LICENSE`.
 
 ## Write a driver
 

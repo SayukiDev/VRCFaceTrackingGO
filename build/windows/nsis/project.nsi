@@ -121,6 +121,14 @@ SectionEnd
     File "..\..\bin\modules\${FILE}"
 !macroend
 
+# A module archive, extracted by cmd/build, is copied as the folder the app
+# would extract it into.
+!macro installModuleFolder FOLDER
+    SetShellVarContext current
+    SetOutPath "$APPDATA\${INFO_PROJECTNAME}\Modules\${FOLDER}"
+    File /r "..\..\bin\modules\installer\${FOLDER}\*"
+!macroend
+
 # modules.nsh (moduleSections, moduleDescriptions) is generated from the
 # modules' metadata.json by "go run ./cmd/build", which also builds them.
 !include "modules.nsh"
