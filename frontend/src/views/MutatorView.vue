@@ -10,7 +10,10 @@ import { useMutationText } from '../i18n'
 const { mutationName, mutationDescription } = useMutationText()
 
 const mutations = ref<mixer.StageState[]>([])
-GetMutations().then((m) => (mutations.value = m))
+function load() {
+  GetMutations().then((m) => (mutations.value = m))
+}
+load()
 
 const expanded = ref(new Set<string>())
 
@@ -39,7 +42,7 @@ function setActive(m: mixer.StageState, v: boolean) {
       </div>
       <n-collapse-transition :show="expanded.has(m.name)">
         <div class="details">
-          <mutation-component v-for="c in m.components" :key="c.name" :mutation="m.name" :component="c" />
+          <mutation-component v-for="c in m.components" :key="c.name" :mutation="m.name" :component="c" @changed="load" />
         </div>
       </n-collapse-transition>
     </n-card>

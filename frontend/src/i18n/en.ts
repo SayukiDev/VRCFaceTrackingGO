@@ -102,6 +102,7 @@ export default {
     } as Record<string, string>,
     components: {
       'Reset Values': 'Reset Values',
+      'Adjust Per Parameter': 'Adjust Per Parameter',
       'MouthClosed/JawOpen Clamp': 'MouthClosed/JawOpen Clamp',
       'LipSuck Limiter': 'LipSuck Limiter',
       'EyeLid Blend': 'EyeLid Blend',

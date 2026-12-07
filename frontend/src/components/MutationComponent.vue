@@ -7,6 +7,15 @@ import { useMutationText } from '../i18n'
 const { componentName } = useMutationText()
 
 const props = defineProps<{ mutation: string; component: mixer.ComponentState }>()
+// changed fires after a checkbox or button, which may change the other
+// components (a mode toggle swaps them, a reset rewrites them).
+const emit = defineEmits<{ changed: [] }>()
+
+async function setCheckbox(v: boolean) {
+  props.component.value = v
+  await SetMutationValue(props.mutation, props.component.name, v)
+  emit('changed')
+}
 
 function setValue(v: unknown) {
   props.component.value = v
@@ -19,8 +28,9 @@ function setRange(v: number | number[]) {
   void SetMutationRange(props.mutation, props.component.name, v[0], v[1])
 }
 
-function invoke() {
-  void InvokeMutationButton(props.mutation, props.component.name)
+async function invoke() {
+  await InvokeMutationButton(props.mutation, props.component.name)
+  emit('changed')
 }
 
 function format(v: number) {
@@ -33,7 +43,7 @@ function format(v: number) {
     <div class="label">{{ componentName(component.name) }}</div>
 
     <div v-if="component.kind === 'checkbox'" class="control right">
-      <n-checkbox :checked="component.value as boolean" @update:checked="setValue" />
+      <n-checkbox :checked="component.value as boolean" @update:checked="setCheckbox" />
     </div>
 
     <div v-else-if="component.kind === 'slider'" class="control">

@@ -101,6 +101,7 @@ const ja: typeof en = {
     },
     components: {
       'Reset Values': '値をリセット',
+      'Adjust Per Parameter': 'パラメーターごとに調整',
       'MouthClosed/JawOpen Clamp': 'MouthClosed/JawOpen クランプ',
       'LipSuck Limiter': 'LipSuck リミッター',
       'EyeLid Blend': 'まぶたブレンド',
