@@ -269,7 +269,7 @@ them. It says so in `--info`:
   reason on stderr, which the user is shown. Nothing may be written to
   stdout. The host stops the driver's running modules first (for a removal
   only that module), gives the program one minute, then reads `--info`
-  again and reloads the modules.
+  again and tells the user that a reload is needed.
 - A module whose ID another installed program already uses is removed again
   with `--remove` if it is `removable`, and the installation fails.
 

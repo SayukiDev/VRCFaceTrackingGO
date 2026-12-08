@@ -145,21 +145,21 @@ func (s *Service) InstallModule(ctx context.Context, path string) (plugin.Descri
 }
 
 // InstallDriverModule adds the module at path to the installed driver
-// driverID, which must be InstallAble, and reloads the modules: the driver
-// lists its modules anew and the new one starts. The driver's running
-// modules are stopped first.
+// driverID, which must be InstallAble; the driver lists its modules anew.
+// The driver's running modules are stopped first. Like InstallModule it
+// does not reload: the new module, and the stopped ones, only run after
+// ReloadModules.
 func (s *Service) InstallDriverModule(ctx context.Context, driverID, path string) error {
 	s.unloadProgram(driverID)
 	_, err := s.modules.InstallInto(ctx, driverID, path)
-	// Reload after a failure too: the driver's modules were stopped.
+	// After a failure too: the driver's modules were stopped.
 	s.modulesInstalledChanged()
-	s.ReloadModules()
 	return err
 }
 
 // UninstallModule stops (if running) and removes an installed module or
 // driver. A module inside a driver can only be removed on its own when the
-// driver says it is RemoveAble; the modules are reloaded afterwards. With
+// driver says it is RemoveAble; like every uninstall it does not reload. With
 // deleteData the stored data of the program (and of every module of a
 // driver) is deleted too; otherwise it is kept for a later reinstall.
 func (s *Service) UninstallModule(ctx context.Context, id string, deleteData bool) error {
@@ -170,7 +170,6 @@ func (s *Service) UninstallModule(ctx context.Context, id string, deleteData boo
 		s.router.Unload(id)
 		err := s.modules.Remove(ctx, id)
 		s.modulesInstalledChanged()
-		s.ReloadModules()
 		if err != nil || !deleteData {
 			return err
 		}

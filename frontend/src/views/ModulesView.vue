@@ -111,16 +111,13 @@ async function install() {
 }
 
 // A driver that is installable takes modules of its own kind; it installs
-// the chosen file itself and the modules are reloaded right away.
+// the chosen file itself. As with install() the modules are not reloaded;
+// refresh() picks up the pending reload and the warning asks for it.
 async function installInto(d: service.Driver) {
-  reloading.value = true
   try {
-    if (await InstallDriverModule(d.id)) {
-      message.success(t('modules.installedIntoDriver', { name: d.name }))
-      tab.value = 'modules'
-    } else {
-      reloading.value = false
-    }
+    if (!(await InstallDriverModule(d.id))) return
+    message.success(t('modules.installedIntoDriver', { name: d.name }))
+    tab.value = 'modules'
   } catch (e) {
     message.error(String(e))
   }
@@ -129,11 +126,9 @@ async function installInto(d: service.Driver) {
 
 // A module inside a driver can only be uninstalled on its own when the
 // driver marks it removable; otherwise only the driver (m is then a driver)
-// can. The dialog also asks whether the saved settings go too. Removing a
-// module from its driver reloads the modules (reloads).
-function uninstall(m: { id: string; name: string }, question: string, reloads = false) {
+// can. The dialog also asks whether the saved settings go too.
+function uninstall(m: { id: string; name: string }, question: string) {
   confirmUninstall(question, async (deleteData) => {
-    if (reloads) reloading.value = true
     try {
       await UninstallModule(m.id, deleteData)
       message.success(t('modules.uninstalled', { name: m.name }))
@@ -242,7 +237,7 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
                   type="error"
                   :aria-label="t('modules.uninstall')"
                   :disabled="reloading || (!!m.driver && !m.removable)"
-                  @click="uninstall(m, t('modules.uninstallConfirm', { name: m.name }), !!m.driver)"
+                  @click="uninstall(m, t('modules.uninstallConfirm', { name: m.name }))"
                 >
                   <template #icon><n-icon><delete24-regular /></n-icon></template>
                 </n-button>

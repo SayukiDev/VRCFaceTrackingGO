@@ -307,12 +307,12 @@ func TestDriverModuleInstallAndRemove(t *testing.T) {
 	if err := s.InstallDriverModule(s.ctx, "shut", module("face")); err == nil {
 		t.Fatal("installed into a driver that is not InstallAble")
 	}
-	// Installing reloads by itself: the new module is listed, and the
-	// modules that were stopped for it run again.
+	// Installing does not reload: the new module is listed and a reload
+	// is asked for.
 	if err := s.InstallDriverModule(s.ctx, "open", module("face")); err != nil {
 		t.Fatal(err)
 	}
-	if got := loaded(); got != "alpha" || s.ModuleConfigDirty() {
+	if got := loaded(); got != "alpha" || !s.ModuleConfigDirty() {
 		t.Fatalf("loaded = %s, dirty = %v", got, s.ModuleConfigDirty())
 	}
 	if got := installed(s); got != "alpha,eye,fixed,face" {
@@ -334,7 +334,7 @@ func TestDriverModuleInstallAndRemove(t *testing.T) {
 	if err := s.UninstallModule(s.ctx, "face", false); err != nil {
 		t.Fatal(err)
 	}
-	if got := loaded(); got != "alpha" || s.ModuleConfigDirty() {
+	if got := loaded(); got != "alpha" || !s.ModuleConfigDirty() {
 		t.Fatalf("loaded = %s, dirty = %v", got, s.ModuleConfigDirty())
 	}
 	if got := installed(s); got != "alpha,eye,fixed" {

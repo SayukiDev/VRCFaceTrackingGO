@@ -65,7 +65,7 @@ func (a *App) InstallModule() (string, error) {
 }
 
 // InstallDriverModule asks for a module of the kind the driver takes and
-// has the driver install it; the modules are reloaded afterwards. It
+// has the driver install it. The new module runs after ReloadModules. It
 // reports false when cancelled.
 func (a *App) InstallDriverModule(driverID string) (bool, error) {
 	dialog := a.app.Dialog.OpenFile().SetTitle("Install module into driver")
@@ -87,7 +87,7 @@ func (a *App) InstallDriverModule(driverID string) (bool, error) {
 }
 
 // UninstallModule removes a module or driver; deleteData also deletes its
-// stored settings. Removing a module of a driver reloads the modules.
+// stored settings.
 func (a *App) UninstallModule(id string, deleteData bool) error {
 	return a.svc.UninstallModule(a.ctx, id, deleteData)
 }

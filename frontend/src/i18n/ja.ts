@@ -91,7 +91,7 @@ const ja: typeof en = {
     uninstallViaDriver: '{name} に内包されています。削除するにはドライバーをアンインストールしてください。',
     installIntoDriver: 'このドライバーにモジュールを追加',
     notInstallable: 'このドライバーにはモジュールを追加できません',
-    installedIntoDriver: '{name} にモジュールを追加しました。モジュールを再読み込みしています。',
+    installedIntoDriver: '{name} にモジュールを追加しました。使用するにはモジュールを再読み込みしてください。',
     tabModules: 'モジュール',
     tabDrivers: 'ドライバー',
     noDrivers: 'ドライバーはインストールされていません。',

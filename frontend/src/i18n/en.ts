@@ -89,7 +89,7 @@ export default {
     uninstallViaDriver: 'Provided by {name}. Uninstall the driver to remove it.',
     installIntoDriver: 'Add a module to this driver',
     notInstallable: 'This driver cannot take more modules',
-    installedIntoDriver: 'Added the module to {name}. The modules are being reloaded.',
+    installedIntoDriver: 'Added the module to {name}. Reload the modules to use it.',
     tabModules: 'Modules',
     tabDrivers: 'Drivers',
     noDrivers: 'No drivers installed.',
