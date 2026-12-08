@@ -69,8 +69,15 @@ func TestValidateDriver(t *testing.T) {
 	// A driver that installs modules may have none yet.
 	empty := drv(adapter.Metadata{})
 	empty.Driver.InstallAble = true
+	empty.Driver.ModuleSuffix = []string{".zip", ".module.json"}
 	if err := empty.validate(); err != nil {
 		t.Fatal(err)
+	}
+	for _, suffix := range []string{"", "zip", "*.zip", ".", ".a/b", ".zip;.dll"} {
+		empty.Driver.ModuleSuffix = []string{suffix}
+		if err := empty.validate(); err == nil {
+			t.Errorf("module suffix %q accepted", suffix)
+		}
 	}
 }
 
@@ -145,6 +152,14 @@ func TestDriverChange(t *testing.T) {
 		t.Fatal("installed without an Install operation")
 	}
 	if err := open.change(ops, "/tmp/x", ""); err != nil || installed != "/tmp/x" {
+		t.Fatalf("install = %q, %v", installed, err)
+	}
+	// With suffixes named, only such files are installed.
+	open.ModuleSuffix = []string{".zip", ".dll"}
+	if err := open.change(ops, "/tmp/y.txt", ""); err == nil || installed != "/tmp/x" {
+		t.Fatalf("installed %q, %v", installed, err)
+	}
+	if err := open.change(ops, "/tmp/Y.ZIP", ""); err != nil || installed != "/tmp/Y.ZIP" {
 		t.Fatalf("install = %q, %v", installed, err)
 	}
 	for _, id := range []string{"b", "missing"} {

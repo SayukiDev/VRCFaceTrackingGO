@@ -248,6 +248,7 @@ them. It says so in `--info`:
   "kind": "driver",
   "id": "PicoDriver",
   "installable": true,
+  "moduleSuffix": [".zip"],
   "metadata": { "...": "..." },
   "modules": [
     { "id": "PicoFace", "removable": true, "metadata": { "...": "..." }, "supported": { "eye": false, "expression": true } }
@@ -258,6 +259,10 @@ them. It says so in `--info`:
 - `installable` on the driver: its card gets a button that asks for a file
   and runs `<prog> --install=<path>`. The driver decides what a module file
   is and where it keeps it.
+- `moduleSuffix` on an `installable` driver: the file name suffixes of its
+  modules, each starting with a dot. The file dialog only offers such
+  files and the host passes no others (case is ignored). Without it any
+  file can be picked.
 - `removable` on a module of the driver: the module can be uninstalled on
   its own, which runs `<prog> --remove=<id>`.
 - Both do the work and exit: with code 0, or with another code and the

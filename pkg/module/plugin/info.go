@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
@@ -70,6 +71,10 @@ func runChange(ctx context.Context, path, flag, value string) error {
 	return nil
 }
 
+// moduleSuffix is a file name suffix a driver may name: a dot and what
+// follows it, such as ".zip" or ".module.json".
+var moduleSuffix = regexp.MustCompile(`^(\.[A-Za-z0-9_-]+)+$`)
+
 // validate checks the structure of a description read from a program.
 func (d Description) validate() error {
 	self := d.Identity()
@@ -84,6 +89,11 @@ func (d Description) validate() error {
 	}
 	if len(d.Driver.Modules) == 0 && !d.Driver.InstallAble {
 		return fmt.Errorf("driver %s contains no modules", self.ID)
+	}
+	for _, suffix := range d.Driver.ModuleSuffix {
+		if !moduleSuffix.MatchString(suffix) {
+			return fmt.Errorf("driver %s: invalid module suffix %q", self.ID, suffix)
+		}
 	}
 	seen := make(map[string]bool, len(d.Driver.Modules))
 	for _, m := range d.Driver.Modules {

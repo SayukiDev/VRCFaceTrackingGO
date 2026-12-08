@@ -119,7 +119,9 @@ mod tests {
         assert_eq!(json["supported"]["eye"], true);
         assert!(json.get("kind").is_none() && json.get("identity").is_none());
 
-        let mut driver = Driver::new("d", Metadata::default()).installable(true);
+        let mut driver = Driver::new("d", Metadata::default())
+            .installable(true)
+            .module_suffix(&[".zip"]);
         driver.identity.kind = Some("driver".to_owned());
         driver.modules = vec![
             DriverModule {
@@ -135,6 +137,7 @@ mod tests {
         assert_eq!(json["kind"], "driver");
         assert_eq!(json["id"], "d");
         assert_eq!(json["installable"], true);
+        assert_eq!(json["moduleSuffix"][0], ".zip");
         assert_eq!(json["modules"][0]["id"], "m");
         assert_eq!(json["modules"][0]["removable"], true);
         assert!(json["modules"][1].get("removable").is_none());
@@ -142,5 +145,6 @@ mod tests {
 
         let fixed = serde_json::to_value(Driver::new("d", Metadata::default())).unwrap();
         assert!(fixed.get("installable").is_none() && fixed.get("modules").is_none());
+        assert!(fixed.get("moduleSuffix").is_none());
     }
 }

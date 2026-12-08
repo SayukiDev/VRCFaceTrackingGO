@@ -156,7 +156,7 @@ A driver that can take more modules sets `InstallAble` and is served with
 
 ```go
 plugin.ServeDriverOps(
-	plugin.Driver{Identity: id, InstallAble: true},
+	plugin.Driver{Identity: id, InstallAble: true, ModuleSuffix: []string{".zip"}},
 	plugin.DriverOps{
 		Install: func(path string) error { return store.Add(path) },
 		Remove:  func(id string) error { return store.Delete(id) },
@@ -189,6 +189,9 @@ go build -o Demo.windows.amd64.vfgmod ./SDK/Golang/example
 
 [`example-driver`](example-driver) is a demo driver with three such modules
 (eye only, face only, both) and a driver setting for the animation speed.
+It is also `InstallAble`: the + button on its card adds a module from a
+file like [`sample-module.json`](example-driver/sample-module.json), and
+the added modules can be uninstalled on their own.
 
 ```sh
 go build -o DemoDriver.windows.amd64.vfgmod ./SDK/Golang/example-driver

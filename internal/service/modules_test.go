@@ -283,7 +283,8 @@ func TestUninstallKeepsOrDeletesData(t *testing.T) {
 
 func TestDriverModuleInstallAndRemove(t *testing.T) {
 	s, dataDir := moduleService(t, "alpha", "open:eye", "shut:fixed")
-	if d := s.DriverCatalog(); len(d) != 2 || !d[0].InstallAble || d[0].Name != "open" || d[1].InstallAble {
+	if d := s.DriverCatalog(); len(d) != 2 || !d[0].InstallAble || d[0].Name != "open" || d[1].InstallAble ||
+		strings.Join(d[0].ModuleSuffix, ",") != ".txt" || len(d[1].ModuleSuffix) != 0 {
 		t.Fatalf("drivers = %+v", d)
 	}
 	module := func(id string) string {

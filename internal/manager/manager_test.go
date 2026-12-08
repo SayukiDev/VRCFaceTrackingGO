@@ -720,6 +720,17 @@ func TestInstallIntoAndRemove(t *testing.T) {
 			t.Fatalf("installed into %s", id)
 		}
 	}
+	// Only files with the suffix the driver names reach it.
+	other := filepath.Join(t.TempDir(), "face.zip")
+	if err := os.WriteFile(other, []byte("face"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallInto(ctx, "open", other); err == nil || !strings.Contains(err.Error(), "installs .txt files") {
+		t.Fatalf("other suffix: %v", err)
+	}
+	if d := m.Drivers(); len(d[0].ModuleSuffix) != 1 || d[0].ModuleSuffix[0] != testdriver.Suffix {
+		t.Fatalf("suffixes = %v", d[0].ModuleSuffix)
+	}
 	// The driver refuses what is not a module of its kind.
 	if _, err := m.InstallInto(ctx, "open", moduleFile(t, "two ids")); err == nil || !strings.Contains(err.Error(), "not a test module") {
 		t.Fatalf("bad module: %v", err)

@@ -3,6 +3,7 @@ package plugin
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
 )
@@ -54,6 +55,9 @@ func (d *Driver) change(ops DriverOps, install, remove string) error {
 	if install != "" {
 		if !d.InstallAble || ops.Install == nil {
 			return fmt.Errorf("driver %s cannot install modules", d.ID)
+		}
+		if !d.TakesModule(install) {
+			return fmt.Errorf("driver %s installs %s files", d.ID, strings.Join(d.ModuleSuffix, ", "))
 		}
 		return ops.Install(install)
 	}

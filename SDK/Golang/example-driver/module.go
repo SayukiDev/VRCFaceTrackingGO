@@ -23,6 +23,8 @@ type Module struct {
 	id        string
 	name      string
 	supported adapter.Support
+	// removable is set for a module the user added (store.go).
+	removable bool
 
 	logger  *zap.Logger
 	granted adapter.Support
@@ -34,7 +36,12 @@ type Module struct {
 var (
 	_ adapter.Module             = (*Module)(nil)
 	_ adapter.DriverConfigurable = (*Module)(nil)
+	_ adapter.Removable          = (*Module)(nil)
 )
+
+// RemoveAble tells the host whether the module can be uninstalled without
+// the driver.
+func (m *Module) RemoveAble() bool { return m.removable }
 
 // ConfigureDriver receives the settings the driver declares in
 // metadata.json, which all of its modules share. It is called once, before

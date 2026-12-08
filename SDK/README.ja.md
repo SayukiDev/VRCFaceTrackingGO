@@ -171,6 +171,7 @@ Go SDK には `plugin.ServeDriver`、Rust SDK には `serve_driver` がありま
   "kind": "driver",
   "id": "PicoDriver",
   "installable": true,
+  "moduleSuffix": [".zip"],
   "metadata": { "...": "..." },
   "modules": [
     { "id": "PicoFace", "removable": true, "metadata": { "...": "..." }, "supported": { "eye": false, "expression": true } }
@@ -179,6 +180,7 @@ Go SDK には `plugin.ServeDriver`、Rust SDK には `serve_driver` がありま
 ```
 
 - ドライバーの `installable`: ドライバーのカードにボタンが付き、選ばれたファイルで `<prog> --install=<path>` が実行されます。何をモジュールのファイルとみなし、どこに置くかはドライバーが決めます。
+- `installable` なドライバーの `moduleSuffix`: モジュールのファイル名の末尾(ドットで始まる)の一覧です。ファイル選択にはそのファイルだけが表示され、ホストはそれ以外を渡しません(大文字・小文字は区別しません)。省略するとどのファイルも選べます。
 - ドライバー内モジュールの `removable`: そのモジュールを単体でアンインストールでき、`<prog> --remove=<id>` が実行されます。
 - どちらも処理を終えたら終了します。成功は終了コード 0、失敗はそれ以外で、理由を標準エラーに出力します(ユーザーに表示されます)。標準出力には何も書いてはいけません。ホストは先にドライバーの実行中のモジュール(削除ではそのモジュールだけ)を止め、プログラムに 1 分の猶予を与え、終わったら `--info` を読み直してモジュールを再読み込みします。
 - 追加されたモジュールの ID をほかのインストール済みプログラムがすでに使っている場合、`removable` なら `--remove` で取り除かれ、インストールは失敗します。

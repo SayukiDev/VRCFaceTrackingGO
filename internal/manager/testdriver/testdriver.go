@@ -14,11 +14,14 @@ import (
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/plugin"
 )
 
+// Suffix is the file name suffix of the modules the driver takes.
+const Suffix = ".txt"
+
 // Serve runs the driver d with the modules fixed, which stay, and those
 // installed so far. module makes the module with an ID; an installed one
 // must say it is removable (adapter.Removable).
 //
-// A module to install is a text file holding its ID. The installed IDs
+// A module to install is a text file (Suffix) holding its ID. The installed IDs
 // are kept in a file next to the program.
 func Serve(d plugin.Driver, fixed []string, module func(id string, removable bool) adapter.Module) {
 	exe, err := os.Executable()
@@ -40,6 +43,7 @@ func Serve(d plugin.Driver, fixed []string, module func(id string, removable boo
 		mods = append(mods, module(id, true))
 	}
 	d.InstallAble = true
+	d.ModuleSuffix = []string{Suffix}
 	plugin.ServeDriverOps(d, plugin.DriverOps{
 		Install: func(path string) error {
 			ids := read(path)

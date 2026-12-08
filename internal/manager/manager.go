@@ -354,8 +354,8 @@ func (m *Manager) clashLocked(p programFile, self int) (id, other string) {
 }
 
 // InstallInto adds the module at src to the installed driver driverID,
-// which must be InstallAble: the driver program is run with --install and
-// does the work. The driver's modules must not be running. The module list
+// which must be InstallAble and take files named like src (ModuleSuffix):
+// the driver program is run with --install and does the work. The driver's modules must not be running. The module list
 // of the driver is read again; the new modules run after the next Start.
 func (m *Manager) InstallInto(ctx context.Context, driverID, src string) (plugin.Driver, error) {
 	src, err := filepath.Abs(src)
@@ -373,6 +373,9 @@ func (m *Manager) InstallInto(ctx context.Context, driverID, src string) (plugin
 	m.mu.Unlock()
 	if !p.desc.Driver.InstallAble {
 		return plugin.Driver{}, fmt.Errorf("driver %s cannot install modules", driverID)
+	}
+	if !p.desc.Driver.TakesModule(src) {
+		return plugin.Driver{}, fmt.Errorf("driver %s installs %s files", driverID, strings.Join(p.desc.Driver.ModuleSuffix, ", "))
 	}
 	if running {
 		return plugin.Driver{}, fmt.Errorf("install into %s: %w", driverID, ErrRunning)

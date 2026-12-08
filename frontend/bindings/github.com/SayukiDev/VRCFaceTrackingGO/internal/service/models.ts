@@ -47,6 +47,12 @@ export class Driver {
      */
     "installable": boolean;
 
+    /**
+     * ModuleSuffix lists the file name suffixes of the modules it takes;
+     * empty means any file.
+     */
+    "moduleSuffix": string[];
+
     /** Creates a new Driver instance. */
     constructor($$source: Partial<Driver> = {}) {
         if (!("id" in $$source)) {
@@ -79,6 +85,9 @@ export class Driver {
         if (!("installable" in $$source)) {
             this["installable"] = false;
         }
+        if (!("moduleSuffix" in $$source)) {
+            this["moduleSuffix"] = [];
+        }
 
         Object.assign(this, $$source);
     }
@@ -89,12 +98,16 @@ export class Driver {
     static createFrom($$source: any = {}): Driver {
         const $$createField7_0 = $$createType0;
         const $$createField8_0 = $$createType2;
+        const $$createField10_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("icons" in $$parsedSource) {
             $$parsedSource["icons"] = $$createField7_0($$parsedSource["icons"]);
         }
         if ("settings" in $$parsedSource) {
             $$parsedSource["settings"] = $$createField8_0($$parsedSource["settings"]);
+        }
+        if ("moduleSuffix" in $$parsedSource) {
+            $$parsedSource["moduleSuffix"] = $$createField10_0($$parsedSource["moduleSuffix"]);
         }
         return new Driver($$parsedSource as Partial<Driver>);
     }

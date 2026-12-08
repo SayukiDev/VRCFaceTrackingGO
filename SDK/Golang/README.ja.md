@@ -120,7 +120,7 @@ func main() {
 
 ```go
 plugin.ServeDriverOps(
-	plugin.Driver{Identity: id, InstallAble: true},
+	plugin.Driver{Identity: id, InstallAble: true, ModuleSuffix: []string{".zip"}},
 	plugin.DriverOps{
 		Install: func(path string) error { return store.Add(path) },
 		Remove:  func(id string) error { return store.Delete(id) },
@@ -145,7 +145,7 @@ func (m *Module) ConfigureDriver(values adapter.SettingValues) {
 go build -o Demo.windows.amd64.vfgmod ./SDK/Golang/example
 ```
 
-[`example-driver`](example-driver) は、同じようなモジュールを 3 つ(アイのみ・フェイスのみ・両方)内包するデモドライバーで、アニメーションの速さをドライバーの設定として持ちます。
+[`example-driver`](example-driver) は、同じようなモジュールを 3 つ(アイのみ・フェイスのみ・両方)内包するデモドライバーで、アニメーションの速さをドライバーの設定として持ちます。`InstallAble` でもあり、カードの + ボタンで [`sample-module.json`](example-driver/sample-module.json) のようなファイルからモジュールを追加でき、追加したモジュールは個別にアンインストールできます。
 
 ```sh
 go build -o DemoDriver.windows.amd64.vfgmod ./SDK/Golang/example-driver

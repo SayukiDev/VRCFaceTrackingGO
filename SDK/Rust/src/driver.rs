@@ -22,6 +22,11 @@ pub struct Driver {
     /// `--install=<path>`. Needs [`DriverOps::install`].
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub installable: bool,
+    /// The file name suffixes of the modules an installable driver takes,
+    /// such as `".zip"`. The host only offers and passes files ending in
+    /// one of them; without any it passes whatever file the user picks.
+    #[serde(rename = "moduleSuffix", skip_serializing_if = "Vec::is_empty")]
+    pub module_suffix: Vec<String>,
     /// The modules the driver contains. [`serve_driver`] fills them in.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub modules: Vec<DriverModule>,
@@ -43,6 +48,22 @@ impl Driver {
     pub fn installable(mut self, installable: bool) -> Self {
         self.installable = installable;
         self
+    }
+
+    /// Names the file name suffixes of the modules the driver takes.
+    pub fn module_suffix(mut self, suffixes: &[&str]) -> Self {
+        self.module_suffix = suffixes.iter().map(|s| (*s).to_owned()).collect();
+        self
+    }
+
+    /// Whether the file may be passed to `--install`.
+    fn takes_module(&self, path: &str) -> bool {
+        let path = path.to_lowercase();
+        self.module_suffix.is_empty()
+            || self
+                .module_suffix
+                .iter()
+                .any(|s| path.ends_with(&s.to_lowercase()))
     }
 }
 
@@ -134,6 +155,10 @@ fn change(
 ) -> Result<()> {
     let id = &driver.identity.id;
     if let Some(path) = install {
+        if driver.installable && !driver.takes_module(path) {
+            let suffixes = driver.module_suffix.join(", ");
+            return Err(format!("driver {id} installs {suffixes} files").into());
+        }
         return match ops.install.filter(|_| driver.installable) {
             Some(run) => run(Path::new(path)),
             None => Err(format!("driver {id} cannot install modules").into()),
@@ -369,6 +394,12 @@ mod tests {
         change(&driver(true), ops(), Some("/x"), None).unwrap();
         change(&driver(false), ops(), None, Some("gone")).unwrap();
         assert_eq!(*seen.borrow(), ["install /x", "remove gone"]);
+
+        // With suffixes named, only such files are installed.
+        let zips = || driver(true).module_suffix(&[".zip"]);
+        assert!(change(&zips(), ops(), Some("/x.txt"), None).is_err());
+        change(&zips(), ops(), Some("/X.ZIP"), None).unwrap();
+        assert_eq!(seen.borrow().len(), 3);
     }
 
     #[tokio::test]

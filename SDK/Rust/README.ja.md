@@ -126,7 +126,7 @@ fn main() {
 
 ```rust
 vrcftgo_sdk::serve_driver_with(
-    Driver::new("MyDriver", metadata).installable(true),
+    Driver::new("MyDriver", metadata).installable(true).module_suffix(&[".zip"]),
     DriverOps {
         install: Some(Box::new(|path| store::add(path))),
         remove: Some(Box::new(|id| store::delete(id))),

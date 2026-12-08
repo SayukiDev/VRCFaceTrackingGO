@@ -212,6 +212,7 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
             <template #checked>{{ t('modules.enabled') }}</template>
             <template #unchecked>{{ t('modules.disabled') }}</template>
           </n-switch>
+          <div class="actions">
           <!-- A plain span is the tooltip trigger: a disabled button fires no
                pointer events. -->
           <!-- A module without settings keeps the button, disabled, so the
@@ -249,6 +250,7 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
               </template>
             {{ m.driver && !m.removable ? t('modules.uninstallViaDriver', { name: driverName(m.driver) }) : t('modules.uninstall') }}
           </n-tooltip>
+          </div>
         </div>
 
         <n-collapse-transition :show="expanded.has(m.id)">
@@ -318,6 +320,7 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
               <n-text v-if="d.description" depth="3" class="desc" :class="{ clamp: !expanded.has(d.id) }">{{ d.description }}</n-text>
             </div>
           </div>
+          <div class="actions">
           <!-- A driver that cannot take modules keeps the button, disabled,
                so the controls of all cards line up. -->
           <n-tooltip>
@@ -366,6 +369,7 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
               </template>
             {{ t('modules.uninstall') }}
           </n-tooltip>
+          </div>
         </div>
 
         <n-collapse-transition :show="expanded.has(d.id)">
@@ -547,10 +551,16 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
   gap: 8px;
   font-weight: 500;
 }
+/* The icon buttons of a card sit next to each other: their own padding is
+   the space between the icons. */
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
 .uninstall {
   display: inline-flex;
   flex-shrink: 0;
-  margin-top: 4px;
 }
 .meta {
   display: flex;

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/osc"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/oscquery"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/router"
@@ -66,9 +68,14 @@ func (a *App) InstallModule() (string, error) {
 // has the driver install it; the modules are reloaded afterwards. It
 // reports false when cancelled.
 func (a *App) InstallDriverModule(driverID string) (bool, error) {
-	path, err := a.app.Dialog.OpenFile().
-		SetTitle("Install module into driver").
-		PromptForSingleSelection()
+	dialog := a.app.Dialog.OpenFile().SetTitle("Install module into driver")
+	for _, d := range a.svc.DriverCatalog() {
+		if d.ID == driverID && len(d.ModuleSuffix) > 0 {
+			// The driver names the files it takes.
+			dialog.AddFilter(d.Name+" module (*"+strings.Join(d.ModuleSuffix, ", *")+")", "*"+strings.Join(d.ModuleSuffix, ";*"))
+		}
+	}
+	path, err := dialog.PromptForSingleSelection()
 	// Cancelling returns an empty path together with an error.
 	if path == "" {
 		return false, nil

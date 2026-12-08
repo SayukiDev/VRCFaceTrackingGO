@@ -28,9 +28,10 @@ The bridge is `installable` and its modules are `removable`: the **+**
 button on the driver's card adds a module, and each module can be
 uninstalled on its own.
 
-- `--install=<path>` takes a module folder, a `.zip` of one (as
-  VRCFaceTracking's registry distributes them) or a single module `.dll`,
-  and puts it into `modules/<name>/`. A file that holds no
+- `--install=<path>` takes a `.zip` of a module folder (as VRCFaceTracking's
+  registry distributes them) or a single module `.dll`, the two suffixes
+  the bridge names in `moduleSuffix`, and puts it into `modules/<name>/`.
+  Run by hand it also takes a module folder. A file that holds no
   `ExtTrackingModule` the bridge can load is refused. A module with the same
   folder name or the same ID is replaced.
 - `--remove=<id>` deletes the folder of that module.

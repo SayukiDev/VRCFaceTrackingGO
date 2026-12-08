@@ -42,7 +42,11 @@ public sealed partial class ModuleCatalog(string dir, JsonLogger logger)
     // Every module can be removed again (--remove), and the bridge takes new
     // ones (--install).
     private sealed record Description(string Id, Metadata Metadata, Support Supported, bool Removable);
-    private sealed record DriverDescription(string Kind, string Id, Metadata Metadata, bool Installable, Description[] Modules);
+    private sealed record DriverDescription(string Kind, string Id, Metadata Metadata, bool Installable,
+        string[] ModuleSuffix, Description[] Modules);
+
+    /// <summary>The files the host offers for --install.</summary>
+    private static readonly string[] ModuleSuffixes = [".zip", ".dll"];
 
     /// <summary>
     /// Returns the driver's --info JSON: the driver itself, described by
@@ -81,7 +85,8 @@ public sealed partial class ModuleCatalog(string dir, JsonLogger logger)
             }
         }
         return JsonSerializer.Serialize(
-            new DriverDescription("driver", DriverId, driver, Installable: true, modules.ToArray()), WriteOptions);
+            new DriverDescription("driver", DriverId, driver, Installable: true, ModuleSuffixes, modules.ToArray()),
+            WriteOptions);
     }
 
     /// <summary>

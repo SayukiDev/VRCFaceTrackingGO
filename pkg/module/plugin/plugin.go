@@ -21,7 +21,8 @@
 //
 // A driver may let the host change the modules it contains. One whose
 // --info says "installable" is run with --install=<path> to add the module
-// at path, and a module of it marked "removable" is taken out again with
+// at path (a file ending in one of its "moduleSuffix", if it names any),
+// and a module of it marked "removable" is taken out again with
 // --remove=<id>. Either way the program does the work and exits: with
 // status 0, or with another status and the reason on stderr. The host
 // reads --info again afterwards. ServeDriverOps provides both.
@@ -40,6 +41,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
@@ -168,6 +170,11 @@ type Driver struct {
 	// InstallAble says modules can be added to the driver: the host runs
 	// it with --install=<path>.
 	InstallAble bool `json:"installable,omitempty"`
+	// ModuleSuffix lists the file name suffixes of the modules an
+	// InstallAble driver takes, such as ".zip". The host only offers and
+	// passes files ending in one of them (case is ignored); without any it
+	// passes whatever file the user picks.
+	ModuleSuffix []string `json:"moduleSuffix,omitempty"`
 	// Modules are the modules the driver contains. ServeDriver fills them
 	// in.
 	Modules []DriverModule `json:"modules,omitempty"`
@@ -178,6 +185,15 @@ type Driver struct {
 type Description struct {
 	Module *Module
 	Driver *Driver
+}
+
+// TakesModule reports whether the file name may be passed to --install: it
+// ends in one of ModuleSuffix, or the driver names none.
+func (d Driver) TakesModule(name string) bool {
+	name = strings.ToLower(name)
+	return len(d.ModuleSuffix) == 0 || slices.ContainsFunc(d.ModuleSuffix, func(suffix string) bool {
+		return strings.HasSuffix(name, strings.ToLower(suffix))
+	})
 }
 
 // IsDriver reports whether d describes a driver program.

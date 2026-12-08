@@ -1,8 +1,8 @@
 {
   "name": "Demo Driver",
-  "description": "Bundles three hardware free demo modules (eye, face, both), as an example of a driver built with the Go SDK",
+  "description": "Bundles three hardware free demo modules (eye, face, both) and takes more from a JSON file, as an example of a driver built with the Go SDK",
   "author": "SayukiDev",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "icons": [],
   "platforms": ["windows", "linux", "darwin"],
   "settings": [

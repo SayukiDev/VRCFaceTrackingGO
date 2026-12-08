@@ -107,6 +107,9 @@ type Driver struct {
 	// InstallAble says modules can be added to the driver
 	// (InstallDriverModule).
 	InstallAble bool `json:"installable"`
+	// ModuleSuffix lists the file name suffixes of the modules it takes;
+	// empty means any file.
+	ModuleSuffix []string `json:"moduleSuffix"`
 }
 
 // DriverCatalog returns the installed drivers.
@@ -114,7 +117,11 @@ func (s *Service) DriverCatalog() []Driver {
 	drivers := s.modules.Drivers()
 	out := make([]Driver, 0, len(drivers))
 	for _, d := range drivers {
-		out = append(out, Driver{Details: router.NewDetails(d.Identity), InstallAble: d.InstallAble})
+		out = append(out, Driver{
+			Details:      router.NewDetails(d.Identity),
+			InstallAble:  d.InstallAble,
+			ModuleSuffix: append([]string{}, d.ModuleSuffix...),
+		})
 	}
 	return out
 }
