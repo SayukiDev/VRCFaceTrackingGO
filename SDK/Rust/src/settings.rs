@@ -272,13 +272,18 @@ pub(crate) struct Args {
     pub source: String,
     pub settings: Option<String>,
     pub driver_settings: Option<String>,
+    /// The module a driver is to add to itself.
+    pub install: Option<String>,
+    /// The ID of the module a driver is to remove.
+    pub remove: Option<String>,
 }
 
 impl Args {
     /// Parses the arguments after the program name. `None` means the
-    /// program must refuse to run: an argument it does not know, or neither
-    /// `--info` nor `--vfgmod=true`. `--source` and `--driver-settings` are
-    /// only known to a driver.
+    /// program must refuse to run: an argument it does not know, or none of
+    /// `--info`, `--vfgmod=true`, `--install` and `--remove`. `--source`,
+    /// `--driver-settings`, `--install` and `--remove` are only known to a
+    /// driver.
     pub(crate) fn parse(args: impl IntoIterator<Item = String>, driver: bool) -> Option<Args> {
         let mut out = Args::default();
         for arg in args {
@@ -290,13 +295,17 @@ impl Args {
                 out.settings = Some(v.to_owned());
             } else if let Some(v) = arg.strip_prefix("--source=").filter(|_| driver) {
                 out.source = v.to_owned();
+            } else if let Some(v) = arg.strip_prefix("--install=").filter(|_| driver) {
+                out.install = Some(v.to_owned());
+            } else if let Some(v) = arg.strip_prefix("--remove=").filter(|_| driver) {
+                out.remove = Some(v.to_owned());
             } else {
                 // Anything else is not from the host.
                 let v = arg.strip_prefix("--driver-settings=").filter(|_| driver)?;
                 out.driver_settings = Some(v.to_owned());
             }
         }
-        (out.info || out.host).then_some(out)
+        (out.info || out.host || out.install.is_some() || out.remove.is_some()).then_some(out)
     }
 }
 
@@ -413,6 +422,18 @@ mod tests {
 
     fn parse(args: &[&str], driver: bool) -> Option<Args> {
         Args::parse(args.iter().map(|a| (*a).to_owned()), driver)
+    }
+
+    #[test]
+    fn parse_install_and_remove() {
+        let a = parse(&["--install=/tmp/a module.zip"], true).unwrap();
+        assert_eq!(a.install.as_deref(), Some("/tmp/a module.zip"));
+        assert!(!a.info && !a.host && a.remove.is_none());
+        let a = parse(&["--remove=eye"], true).unwrap();
+        assert_eq!(a.remove.as_deref(), Some("eye"));
+        // Only a driver knows them.
+        assert_eq!(parse(&["--install=/tmp/a"], false), None);
+        assert_eq!(parse(&["--remove=eye"], false), None);
     }
 
     #[test]

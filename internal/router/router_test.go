@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"testing"
@@ -19,6 +20,9 @@ import (
 // fakeModule is an installed module whose start behaviour tests script.
 type fakeModule struct {
 	id string
+	// driver is the driver the module belongs to; such a module is
+	// RemoveAble.
+	driver string
 	// start decides what is granted; nil grants avail.
 	start func(avail adapter.Support) (adapter.Support, error)
 	data  func(d *tracking.TrackingData)
@@ -100,11 +104,16 @@ type fakeHost []*fakeModule
 func (h fakeHost) Installed() []manager.Info {
 	out := make([]manager.Info, 0, len(h))
 	for _, m := range h {
-		out = append(out, manager.Info{Description: plugin.Description{
-			ID:        m.id,
-			Metadata:  adapter.Metadata{Name: m.id},
-			Supported: adapter.Support{Eye: true, Expression: true},
-		}})
+		out = append(out, manager.Info{
+			DriverModule: plugin.DriverModule{
+				Module: plugin.Module{
+					Identity:  plugin.Identity{ID: m.id, Metadata: adapter.Metadata{Name: m.id}},
+					Supported: adapter.Support{Eye: true, Expression: true},
+				},
+				RemoveAble: m.driver != "",
+			},
+			Driver: m.driver,
+		})
 	}
 	return out
 }
@@ -231,6 +240,37 @@ func TestSetConfigOrderAndEnabled(t *testing.T) {
 	cat := r.Catalog()
 	if len(cat) != 3 || !cat[0].Loaded || cat[1].Enabled || cat[2].Loaded {
 		t.Fatalf("catalog = %+v", cat)
+	}
+}
+
+func TestCatalogDescribesModules(t *testing.T) {
+	r := testRouter(&fakeModule{id: "solo"}, &fakeModule{id: "inner", driver: "drv"})
+	r.Initialize(context.Background())
+	defer r.Teardown()
+	cat := r.Catalog()
+	if len(cat) != 2 || cat[0].ID != "solo" || cat[0].Name != "solo" || cat[0].Driver != "" || cat[0].RemoveAble {
+		t.Fatalf("catalog = %+v", cat)
+	}
+	if cat[1].Driver != "drv" || !cat[1].RemoveAble {
+		t.Fatalf("driver module = %+v", cat[1])
+	}
+	// The running state is the loaded module's.
+	if !cat[0].Loaded || !cat[0].Active || !cat[0].UsingEye || !cat[0].EyeActive || cat[1].Loaded || cat[1].Active {
+		t.Fatalf("activity = %+v", cat)
+	}
+	// The UI reads one flat object.
+	raw, err := json.Marshal(cat[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var flat map[string]any
+	if err := json.Unmarshal(raw, &flat); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"id", "name", "icons", "settings", "driver", "removable", "loaded", "active", "usingEye"} {
+		if _, ok := flat[key]; !ok {
+			t.Fatalf("no %q in %s", key, raw)
+		}
 	}
 }
 

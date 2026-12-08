@@ -22,23 +22,35 @@ import (
 // requires --vfgmod=true. It must be called from main and nothing else may
 // write to stdout.
 func Serve(mod adapter.Module) {
-	serveMain(describe(mod), func(string) (adapter.Module, error) { return mod, nil })
+	m := describe(mod)
+	serveMain(Description{Module: &m}, DriverOps{}, func(string) (adapter.Module, error) { return mod, nil })
 }
 
-// serveMain parses the command line and either prints desc or serves the
-// module that choose picks for the requested source.
-func serveMain(desc Description, choose func(source string) (adapter.Module, error)) {
+// serveMain parses the command line and prints desc, changes the modules
+// of a driver with ops, or serves the module that choose picks for the
+// requested source.
+func serveMain(desc Description, ops DriverOps, choose func(source string) (adapter.Module, error)) {
+	self := desc.Identity()
 	info := flag.Bool(InfoFlag, false, "print the module description as JSON and exit")
 	host := flag.Bool(HostFlag, false, "serve the VRCFaceTracking host over stdio (set by the host)")
 	settings := flag.String(SettingsFlag, "", "setting values of the module as JSON (set by the host)")
-	var source, driverSettings string
+	var source, driverSettings, install, remove string
 	if desc.IsDriver() {
 		flag.StringVar(&source, SourceFlag, "", "ID of the module to serve (set by the host)")
 		flag.StringVar(&driverSettings, DriverSettingsFlag, "", "setting values of the driver as JSON (set by the host)")
+		flag.StringVar(&install, InstallFlag, "", "add the module at this path to the driver and exit (set by the host)")
+		flag.StringVar(&remove, RemoveFlag, "", "remove the module with this ID from the driver and exit (set by the host)")
 	}
 	flag.Parse()
 	if *info {
 		if err := json.NewEncoder(os.Stdout).Encode(desc); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	if install != "" || remove != "" {
+		if err := desc.Driver.change(ops, install, remove); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 		return
@@ -48,7 +60,7 @@ func serveMain(desc Description, choose func(source string) (adapter.Module, err
 		if desc.IsDriver() {
 			kind = "driver"
 		}
-		fmt.Fprintf(os.Stderr, "%s is a VRCFaceTracking %s. Install it from the Modules page instead of running it.\n", desc.Metadata.Name, kind)
+		fmt.Fprintf(os.Stderr, "%s is a VRCFaceTracking %s. Install it from the Modules page instead of running it.\n", self.Metadata.Name, kind)
 		os.Exit(2)
 	}
 	mod, err := choose(source)
@@ -70,7 +82,7 @@ func serveMain(desc Description, choose func(source string) (adapter.Module, err
 	watchParent(logger)
 
 	if c, ok := mod.(adapter.DriverConfigurable); ok && desc.IsDriver() {
-		c.ConfigureDriver(resolveSettings(desc.Metadata.Settings, driverSettings, logger))
+		c.ConfigureDriver(resolveSettings(self.Metadata.Settings, driverSettings, logger))
 	}
 	if c, ok := mod.(adapter.Configurable); ok {
 		c.Configure(resolveSettings(mod.Metadata().Settings, *settings, logger))
@@ -102,8 +114,8 @@ func resolveSettings(defs []adapter.Setting, raw string, logger *zap.Logger) ada
 	return adapter.ResolveSettings(defs, values)
 }
 
-func describe(mod adapter.Module) Description {
-	return Description{ID: mod.ID(), Metadata: mod.Metadata(), Supported: mod.Supported()}
+func describe(mod adapter.Module) Module {
+	return Module{Identity: Identity{ID: mod.ID(), Metadata: mod.Metadata()}, Supported: mod.Supported()}
 }
 
 // server answers the host's requests for one adapter.Module.

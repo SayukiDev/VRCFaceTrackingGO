@@ -68,16 +68,79 @@ fn base64_list<S: Serializer>(icons: &[Vec<u8>], s: S) -> Result<S::Ok, S::Error
     s.collect_seq(icons.iter().map(|i| STANDARD.encode(i)))
 }
 
-/// What `--info` prints.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Description {
-    /// `Some("driver")` for a driver program, `None` for a module.
+/// What a module and a driver have in common. `kind` tells which of the
+/// two a program's `--info` describes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Identity {
+    /// `Some("driver")` for a driver program, `None` for a module. The SDK
+    /// sets it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
     pub id: String,
     pub metadata: Metadata,
+}
+
+/// What `--info` prints for a module.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Description {
+    #[serde(flatten)]
+    pub identity: Identity,
     pub supported: Support,
-    /// The modules a driver program contains.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub modules: Vec<Description>,
+}
+
+/// A module inside a driver program, as the driver's `--info` lists it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct DriverModule {
+    #[serde(flatten)]
+    pub module: Description,
+    /// The driver can remove this module on its own: the host runs the
+    /// driver with `--remove=<id>`. See [`crate::Module::removable`].
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub removable: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Driver;
+
+    #[test]
+    fn descriptions_are_flat() {
+        let module = Description {
+            identity: Identity {
+                kind: None,
+                id: "m".to_owned(),
+                metadata: Metadata::default(),
+            },
+            supported: Support::BOTH,
+        };
+        let json = serde_json::to_value(&module).unwrap();
+        assert_eq!(json["id"], "m");
+        assert_eq!(json["supported"]["eye"], true);
+        assert!(json.get("kind").is_none() && json.get("identity").is_none());
+
+        let mut driver = Driver::new("d", Metadata::default()).installable(true);
+        driver.identity.kind = Some("driver".to_owned());
+        driver.modules = vec![
+            DriverModule {
+                module: module.clone(),
+                removable: true,
+            },
+            DriverModule {
+                module,
+                removable: false,
+            },
+        ];
+        let json = serde_json::to_value(&driver).unwrap();
+        assert_eq!(json["kind"], "driver");
+        assert_eq!(json["id"], "d");
+        assert_eq!(json["installable"], true);
+        assert_eq!(json["modules"][0]["id"], "m");
+        assert_eq!(json["modules"][0]["removable"], true);
+        assert!(json["modules"][1].get("removable").is_none());
+        assert!(json["modules"][0].get("module").is_none());
+
+        let fixed = serde_json::to_value(Driver::new("d", Metadata::default())).unwrap();
+        assert!(fixed.get("installable").is_none() && fixed.get("modules").is_none());
+    }
 }

@@ -19,6 +19,13 @@
 // Its --info lists the modules, and the host starts it with --source
 // naming the one module to serve.
 //
+// A driver may let the host change the modules it contains. One whose
+// --info says "installable" is run with --install=<path> to add the module
+// at path, and a module of it marked "removable" is taken out again with
+// --remove=<id>. Either way the program does the work and exits: with
+// status 0, or with another status and the reason on stderr. The host
+// reads --info again afterwards. ServeDriverOps provides both.
+//
 // A module that declares settings (adapter.Metadata.Settings) is started
 // with --settings=<json> holding the value of each; a module of a driver
 // that declares settings also gets --driver-settings=<json>. Serve hands
@@ -29,7 +36,9 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 
@@ -71,6 +80,12 @@ const (
 	// DriverSettingsFlag carries the settings of the driver in the same
 	// form, to a module of a driver that declares settings.
 	DriverSettingsFlag = "driver-settings"
+	// InstallFlag makes a driver program that is Driver.InstallAble add the
+	// module at the given path to itself and exit.
+	InstallFlag = "install"
+	// RemoveFlag makes a driver program remove its module with the given
+	// ID, which must be DriverModule.RemoveAble, and exit.
+	RemoveFlag = "remove"
 
 	// KindDriver is the Description.Kind of a driver program.
 	KindDriver = "driver"
@@ -121,20 +136,114 @@ func HasHostFolderSuffix(name string) bool {
 // ErrExited is returned once the module process is gone.
 var ErrExited = errors.New("module process exited")
 
-// Description is the static information a module program reports.
-type Description struct {
+// Identity is what a module and a driver have in common. Kind tells which
+// of the two a program's --info describes.
+type Identity struct {
 	// Kind is KindDriver for a driver program and empty for a module.
-	Kind      string           `json:"kind,omitempty"`
-	ID        string           `json:"id"`
-	Metadata  adapter.Metadata `json:"metadata"`
-	Supported adapter.Support  `json:"supported,omitzero"`
-	// Modules are the modules a driver program contains. A driver is
-	// never loaded itself; its modules are.
-	Modules []Description `json:"modules,omitempty"`
+	Kind     string           `json:"kind,omitempty"`
+	ID       string           `json:"id"`
+	Metadata adapter.Metadata `json:"metadata"`
+}
+
+// Module is the static information of a module: what a module program
+// reports with --info.
+type Module struct {
+	Identity  `json:",inline"`
+	Supported adapter.Support `json:"supported,omitzero"`
+}
+
+// DriverModule is a module inside a driver program.
+type DriverModule struct {
+	Module `json:",inline"`
+	// RemoveAble says the driver can remove this module on its own: the
+	// host runs the driver with --remove=<id>.
+	RemoveAble bool `json:"removable,omitempty"`
+}
+
+// Driver is the static information of a driver program: one program that
+// bundles several modules, reported with --info. The host lists the driver
+// separately and never loads it; it loads the modules inside it instead.
+type Driver struct {
+	Identity `json:",inline"`
+	// InstallAble says modules can be added to the driver: the host runs
+	// it with --install=<path>.
+	InstallAble bool `json:"installable,omitempty"`
+	// Modules are the modules the driver contains. ServeDriver fills them
+	// in.
+	Modules []DriverModule `json:"modules,omitempty"`
+}
+
+// Description is what a program reports with --info: a Module, or a Driver
+// when its Kind is KindDriver. Exactly one of the two is set.
+type Description struct {
+	Module *Module
+	Driver *Driver
 }
 
 // IsDriver reports whether d describes a driver program.
-func (d Description) IsDriver() bool { return d.Kind == KindDriver }
+func (d Description) IsDriver() bool { return d.Driver != nil }
+
+// Identity returns the ID and metadata of the program itself.
+func (d Description) Identity() Identity {
+	switch {
+	case d.Driver != nil:
+		return d.Driver.Identity
+	case d.Module != nil:
+		return d.Module.Identity
+	}
+	return Identity{}
+}
+
+// Modules returns the modules the host can load from the program: the
+// module itself, or the modules of a driver.
+func (d Description) Modules() []DriverModule {
+	switch {
+	case d.Driver != nil:
+		return d.Driver.Modules
+	case d.Module != nil:
+		return []DriverModule{{Module: *d.Module}}
+	}
+	return nil
+}
+
+// IDs returns every ID the program claims: its own and, for a driver,
+// those of its modules.
+func (d Description) IDs() []string {
+	ids := []string{d.Identity().ID}
+	if d.Driver != nil {
+		for _, m := range d.Driver.Modules {
+			ids = append(ids, m.ID)
+		}
+	}
+	return ids
+}
+
+// MarshalJSON encodes the Module or Driver d holds, as --info prints it.
+func (d Description) MarshalJSON() ([]byte, error) {
+	if d.Driver != nil {
+		return json.Marshal(d.Driver)
+	}
+	return json.Marshal(d.Module)
+}
+
+// UnmarshalJSON decodes the output of --info into a Module or a Driver,
+// whichever its kind names.
+func (d *Description) UnmarshalJSON(data []byte) error {
+	var id Identity
+	if err := json.Unmarshal(data, &id); err != nil {
+		return err
+	}
+	*d = Description{}
+	switch id.Kind {
+	case "":
+		d.Module = new(Module)
+		return json.Unmarshal(data, d.Module)
+	case KindDriver:
+		d.Driver = new(Driver)
+		return json.Unmarshal(data, d.Driver)
+	}
+	return fmt.Errorf("unknown kind %q", id.Kind)
+}
 
 // Conn is a running module program as seen by the host.
 type Conn interface {

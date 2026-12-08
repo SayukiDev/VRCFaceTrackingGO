@@ -201,6 +201,15 @@ export function GetUseSystemAccent(): $CancellablePromise<boolean> {
 }
 
 /**
+ * InstallDriverModule asks for a module of the kind the driver takes and
+ * has the driver install it; the modules are reloaded afterwards. It
+ * reports false when cancelled.
+ */
+export function InstallDriverModule(driverID: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1362301173, driverID);
+}
+
+/**
  * InstallModule asks for a module or driver program and installs it. It
  * returns the installed program's name, or "" when cancelled.
  */
@@ -353,7 +362,7 @@ export function UninstallAllModules(deleteData: boolean): $CancellablePromise<vo
 
 /**
  * UninstallModule removes a module or driver; deleteData also deletes its
- * stored settings.
+ * stored settings. Removing a module of a driver reloads the modules.
  */
 export function UninstallModule(id: string, deleteData: boolean): $CancellablePromise<void> {
     return $Call.ByID(1299449362, id, deleteData);

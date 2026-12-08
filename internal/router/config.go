@@ -3,6 +3,7 @@ package router
 import (
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
+	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/plugin"
 )
 
 // Config is one entry of the user's module list: which module, whether it
@@ -17,33 +18,68 @@ type Config struct {
 	Expression bool `json:"expression"`
 }
 
+// Details is the static information of a module or driver as the UI shows
+// it.
+type Details struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Author      string `json:"author"`
+	Version     string `json:"version"`
+	PageURL     string `json:"pageUrl"`
+	// UsageInstructions tell the user what to set up before using it.
+	UsageInstructions string   `json:"usageInstructions"`
+	Icons             []string `json:"icons"` // data: URIs
+	// Settings are the settings it declares; those of a driver are shared
+	// by its modules. Their values are kept outside the router
+	// (service.ModuleSettings).
+	Settings []adapter.Setting `json:"settings"`
+}
+
+// NewDetails returns the UI view of a module's or driver's identity.
+func NewDetails(id plugin.Identity) Details {
+	md := id.Metadata
+	return Details{
+		ID:                id.ID,
+		Name:              md.Name,
+		Description:       md.Description,
+		Author:            md.Author,
+		Version:           md.Version,
+		PageURL:           md.PageURL,
+		UsageInstructions: md.UsageInstructions,
+		Icons:             EncodeIcons(md.Icons),
+		Settings:          md.Settings,
+	}
+}
+
+// Activity is what a loaded module is doing.
+type Activity struct {
+	// Active is true when at least one tracking kind is switched on.
+	Active bool `json:"active"`
+	// UsingEye / UsingExpression say what the module was granted; the
+	// *Active flags say whether that data is currently passed through.
+	UsingEye         bool `json:"usingEye"`
+	UsingExpression  bool `json:"usingExpression"`
+	EyeActive        bool `json:"eyeActive"`
+	ExpressionActive bool `json:"expressionActive"`
+}
+
 // Registered describes an installed module for the Modules page: its
 // static metadata, the user's setting and whether it is currently loaded.
 type Registered struct {
-	ID                string   `json:"id"`
-	Name              string   `json:"name"`
-	Description       string   `json:"description"`
-	Author            string   `json:"author"`
-	Version           string   `json:"version"`
-	PageURL           string   `json:"pageUrl"`
-	UsageInstructions string   `json:"usageInstructions"`
-	Icons             []string `json:"icons"`
+	Details `json:",inline"`
 	// Driver is the ID of the driver containing the module, if any.
-	Driver             string `json:"driver"`
-	SupportsEye        bool   `json:"supportsEye"`
-	SupportsExpression bool   `json:"supportsExpression"`
-	Enabled            bool   `json:"enabled"`
-	UseEye             bool   `json:"useEye"`
-	UseExpression      bool   `json:"useExpression"`
-	Loaded             bool   `json:"loaded"`
-	Active             bool   `json:"active"`
-	UsingEye           bool   `json:"usingEye"`
-	UsingExpression    bool   `json:"usingExpression"`
-	EyeActive          bool   `json:"eyeActive"`
-	ExpressionActive   bool   `json:"expressionActive"`
-	// Settings are the settings the module declares. Their values are kept
-	// outside the router (service.ModuleSettings).
-	Settings []adapter.Setting `json:"settings"`
+	Driver string `json:"driver"`
+	// RemoveAble says a module of a driver can be uninstalled without the
+	// driver.
+	RemoveAble         bool `json:"removable"`
+	SupportsEye        bool `json:"supportsEye"`
+	SupportsExpression bool `json:"supportsExpression"`
+	Enabled            bool `json:"enabled"`
+	UseEye             bool `json:"useEye"`
+	UseExpression      bool `json:"useExpression"`
+	Loaded             bool `json:"loaded"`
+	Activity           `json:",inline"`
 }
 
 func defaultConfig(desc manager.Info) Config {
@@ -124,29 +160,18 @@ func (r *Router) Catalog() []Registered {
 			continue
 		}
 		reg := Registered{
-			ID:                 c.ID,
-			Name:               desc.Metadata.Name,
-			Description:        desc.Metadata.Description,
-			Author:             desc.Metadata.Author,
-			Version:            desc.Metadata.Version,
-			PageURL:            desc.Metadata.PageURL,
-			UsageInstructions:  desc.Metadata.UsageInstructions,
-			Icons:              EncodeIcons(desc.Metadata.Icons),
+			Details:            NewDetails(desc.Identity),
 			Driver:             desc.Driver,
+			RemoveAble:         desc.RemoveAble,
 			SupportsEye:        desc.Supported.Eye,
 			SupportsExpression: desc.Supported.Expression,
 			Enabled:            c.Enabled,
 			UseEye:             c.Eye,
 			UseExpression:      c.Expression,
-			Settings:           desc.Metadata.Settings,
 		}
 		if e, ok := loaded[c.ID]; ok {
 			reg.Loaded = true
-			reg.Active = e.info.Active
-			reg.UsingEye = e.info.UsingEye
-			reg.UsingExpression = e.info.UsingExpression
-			reg.EyeActive = e.info.EyeActive
-			reg.ExpressionActive = e.info.ExpressionActive
+			reg.Activity = e.info.Activity
 		}
 		out = append(out, reg)
 	}

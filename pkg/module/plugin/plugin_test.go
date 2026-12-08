@@ -228,7 +228,7 @@ func TestReadInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if desc.ID != "test" || desc.Metadata.Name != "Test" || len(desc.Metadata.Icons) != 1 || desc.Metadata.Icons[0][2] != 3 || !desc.Supported.Eye {
+	if desc.IsDriver() || desc.Module.ID != "test" || desc.Module.Metadata.Name != "Test" || len(desc.Module.Metadata.Icons) != 1 || desc.Module.Metadata.Icons[0][2] != 3 || !desc.Module.Supported.Eye {
 		t.Fatalf("description = %+v", desc)
 	}
 }

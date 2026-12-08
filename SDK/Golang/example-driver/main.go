@@ -22,10 +22,10 @@ import (
 var files embed.FS
 
 func main() {
-	plugin.ServeDriver(plugin.Driver{
+	plugin.ServeDriver(plugin.Driver{Identity: plugin.Identity{
 		ID:       "DemoDriver",
 		Metadata: adapter.MustLoadMetadata(files, "metadata.json"),
-	},
+	}},
 		&Module{id: "DemoDriverEye", name: "Demo Eye", supported: adapter.Support{Eye: true}},
 		&Module{id: "DemoDriverFace", name: "Demo Face", supported: adapter.Support{Expression: true}},
 		&Module{id: "DemoDriverBoth", name: "Demo Eye & Face", supported: adapter.Support{Eye: true, Expression: true}},

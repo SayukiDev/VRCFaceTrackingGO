@@ -24,6 +24,17 @@ files plus VRCFaceTracking's `module.json`.
   `UnifiedTracking.Data` at once. An exception in `Update` ends the process
   and the host restarts the module.
 
+The bridge is `installable` and its modules are `removable`: the **+**
+button on the driver's card adds a module, and each module can be
+uninstalled on its own.
+
+- `--install=<path>` takes a module folder, a `.zip` of one (as
+  VRCFaceTracking's registry distributes them) or a single module `.dll`,
+  and puts it into `modules/<name>/`. A file that holds no
+  `ExtTrackingModule` the bridge can load is refused. A module with the same
+  folder name or the same ID is replaced.
+- `--remove=<id>` deletes the folder of that module.
+
 Modules are built against `VRCFaceTracking.Core` / `VRCFaceTracking.SDK`.
 `Upstream/` builds assemblies with those names from VRCFaceTracking's
 sources, limited to what modules use: the SDK as is, and from the core the
@@ -36,10 +47,10 @@ tracking data types, `UnifiedTracking.Data` / `EyeImageData` /
   OSC, settings, its UI) fail to load or to run.
 - Module icons are not shown: VRCFaceTracking modules only set them in
   `Initialize`.
-- Modules are bundled when the bridge is built (`BundledModule` items in
-  `VRCFTBridge.csproj`, see `Samples/DemoModule`). A module folder copied
-  into `modules/` of an installed bridge shows up after reloading the
-  modules.
+- Modules can be bundled when the bridge is built (`BundledModule` items in
+  `VRCFTBridge.csproj`, see `Samples/DemoModule`).
+- Updating the bridge replaces its folder, and with it the modules that
+  were added afterwards; add them again.
 - Modules built for a newer .NET than the bridge's runtime cannot load.
 - The installer does not include the bridge; install the `.vfgmodf` from
   the Modules page.

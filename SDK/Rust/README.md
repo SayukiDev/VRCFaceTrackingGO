@@ -138,10 +138,7 @@ use vrcftgo_sdk::{BoxModule, Driver, Metadata};
 
 fn main() {
     vrcftgo_sdk::serve_driver(
-        Driver {
-            id: "MyDriver".into(),
-            metadata: Metadata { name: "My Driver".into(), ..Default::default() },
-        },
+        Driver::new("MyDriver", Metadata { name: "My Driver".into(), ..Default::default() }),
         vec![BoxModule::new(FaceModule), BoxModule::new(EyeModule)],
     );
 }
@@ -149,6 +146,22 @@ fn main() {
 
 The host starts the program with `--source=<id>` for each module it
 loads; `serve_driver` serves that one module.
+
+A driver that can take more modules is made `installable` and served with
+`serve_driver_with`; a module it can remove again returns `true` from
+`Module::removable`. See
+[Adding and removing modules](../README.md#adding-and-removing-modules).
+
+```rust
+vrcftgo_sdk::serve_driver_with(
+    Driver::new("MyDriver", metadata).installable(true),
+    DriverOps {
+        install: Some(Box::new(|path| store::add(path))),
+        remove: Some(Box::new(|id| store::delete(id))),
+    },
+    store::modules(),
+);
+```
 
 Settings in the `metadata` of the `Driver` are shared by all of its
 modules and shown on the driver's card. A module receives them in

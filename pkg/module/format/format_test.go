@@ -60,7 +60,7 @@ func TestValidate(t *testing.T) {
 	ctx := context.Background()
 	good := selfProgram(t, t.TempDir(), "good"+plugin.HostSuffix, "Good")
 	desc, err := Validate(ctx, good)
-	if err != nil || desc.ID != "Good" || !desc.Supported.Eye {
+	if err != nil || desc.IsDriver() || desc.Module.ID != "Good" || !desc.Module.Supported.Eye {
 		t.Fatalf("validate = %+v, %v", desc, err)
 	}
 
@@ -87,7 +87,7 @@ func TestValidateStagedArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if desc, err := s.Validate(context.Background()); err != nil || desc.ID != "Archived" {
+	if desc, err := s.Validate(context.Background()); err != nil || desc.Identity().ID != "Archived" {
 		t.Fatalf("validate = %+v, %v", desc, err)
 	}
 }
@@ -213,14 +213,17 @@ func TestExtractStaysInside(t *testing.T) {
 }
 
 func TestValidateIDs(t *testing.T) {
-	ok := plugin.Description{ID: "Drv", Modules: []plugin.Description{{ID: "a.b-c_1"}}}
-	if err := ValidateIDs(ok); err != nil {
+	mod := func(id string) *plugin.Module { return &plugin.Module{Identity: plugin.Identity{ID: id}} }
+	drv := func(module string) *plugin.Driver {
+		return &plugin.Driver{Identity: plugin.Identity{ID: "Drv"}, Modules: []plugin.DriverModule{{Module: *mod(module)}}}
+	}
+	if err := ValidateIDs(plugin.Description{Driver: drv("a.b-c_1")}); err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range []plugin.Description{
-		{ID: `..\evil`},
-		{ID: "Drv", Modules: []plugin.Description{{ID: "a/b"}}},
-		{ID: ".hidden"},
+		{Module: mod(`..\evil`)},
+		{Driver: drv("a/b")},
+		{Module: mod(".hidden")},
 	} {
 		if err := ValidateIDs(d); err == nil {
 			t.Errorf("%+v accepted", d)
@@ -246,7 +249,7 @@ func TestValidateLauncher(t *testing.T) {
 	// to run.
 	good := writeFileIn(t, dir, "good"+plugin.HostLauncherSuffix, `{"Command":"child.exe","Args":["-test.count=1"]}`)
 	desc, err := Validate(ctx, good)
-	if err != nil || desc.ID != "Launched" {
+	if err != nil || desc.Identity().ID != "Launched" {
 		t.Fatalf("validate = %+v, %v", desc, err)
 	}
 	positional := writeFileIn(t, dir, "pos"+plugin.HostLauncherSuffix, `{"Command":"child.exe","Args":["x"]}`)

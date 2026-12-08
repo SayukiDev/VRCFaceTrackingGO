@@ -15,6 +15,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager/testdriver"
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/plugin"
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/tracking"
@@ -37,6 +38,9 @@ const (
 	// settingsPrefix marks the IDs of test modules and drivers that
 	// declare settings (testSettings).
 	settingsPrefix = "cfg"
+	// openPrefix marks the IDs of test drivers that install and remove
+	// modules (testdriver).
+	openPrefix = "open"
 )
 
 // testSettings is what a module or driver with settingsPrefix declares.
@@ -55,7 +59,14 @@ func TestMain(m *testing.M) {
 			for _, m := range strings.Split(mods, ",") {
 				list = append(list, &testModule{id: m})
 			}
-			plugin.ServeDriver(plugin.Driver{ID: id, Metadata: adapter.Metadata{Name: "Driver " + id, Settings: testSettings(id)}}, list...)
+			d := plugin.Driver{Identity: plugin.Identity{ID: id, Metadata: adapter.Metadata{Name: "Driver " + id, Settings: testSettings(id)}}}
+			if strings.HasPrefix(id, openPrefix) {
+				testdriver.Serve(d, strings.Split(mods, ","), func(id string, removable bool) adapter.Module {
+					return &testModule{id: id, removable: removable}
+				})
+				return
+			}
+			plugin.ServeDriver(d, list...)
 			return
 		}
 		plugin.Serve(&testModule{id: identity})
@@ -86,8 +97,11 @@ func ownIdentity() (string, bool) {
 
 type testModule struct {
 	id               string
+	removable        bool
 	settings, driver adapter.SettingValues
 }
+
+func (t *testModule) RemoveAble() bool { return t.removable }
 
 func (t *testModule) ID() string { return t.id }
 func (t *testModule) Metadata() adapter.Metadata {
@@ -153,8 +167,14 @@ func write(t *testing.T, dir, name, identity string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Written beside its name and moved there: a program that ran a moment
+	// ago may still be busy and cannot be written to, but it can be replaced.
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, append(data, idTag+identity+"\n"...), 0o755); err != nil {
+	tmp := path + ".new"
+	if err := os.WriteFile(tmp, append(data, idTag+identity+"\n"...), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -422,7 +442,7 @@ func TestModuleFolder(t *testing.T) {
 
 	// An archive is extracted into a folder named after the ID.
 	src := archive(t, t.TempDir(), "download"+plugin.HostFolderSuffix, "alpha")
-	if desc, err := m.Inspect(ctx, src); err != nil || desc.ID != "alpha" {
+	if desc, err := m.Inspect(ctx, src); err != nil || desc.Identity().ID != "alpha" {
 		t.Fatalf("inspect = %+v, %v", desc, err)
 	}
 	if _, err := m.Install(ctx, src); err != nil {
@@ -667,5 +687,92 @@ func TestRestartKeepsSettings(t *testing.T) {
 	t.Cleanup(inst.Stop)
 	if got := configured(t, out); len(got) != 3 || got[2] != `cfg {"port":9} null` {
 		t.Fatalf("configured with %q", got)
+	}
+}
+
+// moduleFile writes a module for a testdriver: a file holding its ID.
+func moduleFile(t *testing.T, id string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), id+".txt")
+	if err := os.WriteFile(path, []byte(id), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestInstallIntoAndRemove(t *testing.T) {
+	dir := t.TempDir()
+	m := New(zap.NewNop(), dir)
+	ctx := context.Background()
+	program(t, dir, "solo"+plugin.HostSuffix, "solo")
+	driver(t, dir, "open"+plugin.HostSuffix, "open", "eye")
+	driver(t, dir, "shut"+plugin.HostSuffix, "shut", "fixed")
+	m.Scan(ctx)
+	if d := m.Drivers(); len(d) != 2 || !d[0].InstallAble || d[1].InstallAble {
+		t.Fatalf("drivers = %+v", d)
+	}
+
+	if _, err := m.InstallInto(ctx, "shut", moduleFile(t, "face")); err == nil {
+		t.Fatal("installed into a driver that is not InstallAble")
+	}
+	for _, id := range []string{"solo", "missing"} {
+		if _, err := m.InstallInto(ctx, id, moduleFile(t, "face")); err == nil {
+			t.Fatalf("installed into %s", id)
+		}
+	}
+	// The driver refuses what is not a module of its kind.
+	if _, err := m.InstallInto(ctx, "open", moduleFile(t, "two ids")); err == nil || !strings.Contains(err.Error(), "not a test module") {
+		t.Fatalf("bad module: %v", err)
+	}
+
+	d, err := m.InstallInto(ctx, "open", moduleFile(t, "face"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Modules) != 2 || d.Modules[1].ID != "face" || !d.Modules[1].RemoveAble || d.Modules[0].RemoveAble {
+		t.Fatalf("driver = %+v", d)
+	}
+	if got := ids(m.Installed()); strings.Join(got, ",") != "eye,face,fixed,solo" {
+		t.Fatalf("installed = %v", got)
+	}
+	if info, _ := m.Info("face"); info.Driver != "open" || !info.RemoveAble {
+		t.Fatalf("face = %+v", info)
+	}
+	// The module list survives a rescan: it is the driver's own.
+	if got := ids(m.Scan(ctx)); strings.Join(got, ",") != "eye,face,fixed,solo" {
+		t.Fatalf("rescanned = %v", got)
+	}
+
+	// An ID another program uses is taken out again.
+	if _, err := m.InstallInto(ctx, "open", moduleFile(t, "solo")); err == nil || !strings.Contains(err.Error(), "already used by solo") {
+		t.Fatalf("clash: %v", err)
+	}
+	if got := ids(m.Scan(ctx)); strings.Join(got, ",") != "eye,face,fixed,solo" {
+		t.Fatalf("after clash = %v", got)
+	}
+
+	// Running modules block both changes.
+	inst, err := m.Start(ctx, "face", adapter.Support{Expression: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallInto(ctx, "open", moduleFile(t, "more")); !errors.Is(err, ErrRunning) {
+		t.Fatalf("install while running: %v", err)
+	}
+	if err := m.Remove(ctx, "face"); !errors.Is(err, ErrRunning) {
+		t.Fatalf("remove while running: %v", err)
+	}
+	inst.Stop()
+
+	for _, id := range []string{"eye", "fixed", "solo", "open", "missing"} {
+		if err := m.Remove(ctx, id); err == nil {
+			t.Fatalf("removed %s", id)
+		}
+	}
+	if err := m.Remove(ctx, "face"); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(m.Installed()); strings.Join(got, ",") != "eye,fixed,solo" {
+		t.Fatalf("installed = %v", got)
 	}
 }

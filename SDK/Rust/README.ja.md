@@ -114,16 +114,26 @@ use vrcftgo_sdk::{BoxModule, Driver, Metadata};
 
 fn main() {
     vrcftgo_sdk::serve_driver(
-        Driver {
-            id: "MyDriver".into(),
-            metadata: Metadata { name: "My Driver".into(), ..Default::default() },
-        },
+        Driver::new("MyDriver", Metadata { name: "My Driver".into(), ..Default::default() }),
         vec![BoxModule::new(FaceModule), BoxModule::new(EyeModule)],
     );
 }
 ```
 
 ホストは読み込むモジュールごとに `--source=<id>` を付けて起動します。`serve_driver` はその 1 つのモジュールを提供します。
+
+モジュールを追加できるドライバーは `installable` にして `serve_driver_with` で起動します。あとから取り除けるモジュールは `Module::removable` で `true` を返します。[モジュールの追加と削除](../README.ja.md#モジュールの追加と削除)を参照してください。
+
+```rust
+vrcftgo_sdk::serve_driver_with(
+    Driver::new("MyDriver", metadata).installable(true),
+    DriverOps {
+        install: Some(Box::new(|path| store::add(path))),
+        remove: Some(Box::new(|id| store::delete(id))),
+    },
+    store::modules(),
+);
+```
 
 `Driver` の `metadata` で宣言した設定は、内包するすべてのモジュールで共有され、ドライバーのカードに表示されます。モジュールは `Module::configure_driver` で受け取ります。これは `configure` より先に呼ばれます。モジュールが独自の設定を宣言することもできます。
 

@@ -87,11 +87,14 @@ export default {
     none: 'No modules installed. Install a .vfgmod, .vfgmod.json or .vfgmodf file to get started.',
     viaDriver: 'via {name}',
     uninstallViaDriver: 'Provided by {name}. Uninstall the driver to remove it.',
+    installIntoDriver: 'Add a module to this driver',
+    notInstallable: 'This driver cannot take more modules',
+    installedIntoDriver: 'Added the module to {name}. The modules are being reloaded.',
     tabModules: 'Modules',
     tabDrivers: 'Drivers',
     noDrivers: 'No drivers installed.',
     driversIntro:
-      'A driver bundles several modules. The driver itself is never loaded; its modules are listed above and work like any other module, but can only be uninstalled together with the driver.',
+      'A driver bundles several modules. The driver itself is never loaded; its modules are listed above and work like any other module. They are uninstalled together with the driver, unless the driver lets you add and remove modules.',
     uninstallDriverConfirm: 'Uninstall {name} and all of its modules? Running modules are stopped first.',
   },
   // Display names for mutations coming from the Go side, keyed by their Go

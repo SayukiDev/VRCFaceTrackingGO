@@ -139,15 +139,31 @@ above and serve them together:
 
 ```go
 func main() {
-	plugin.ServeDriver(plugin.Driver{
+	plugin.ServeDriver(plugin.Driver{Identity: plugin.Identity{
 		ID:       "MyDriver",
 		Metadata: adapter.MustLoadMetadata(files, "metadata.json"),
-	}, face.New(), eye.New())
+	}}, face.New(), eye.New())
 }
 ```
 
 The host starts the program with `--source=<id>` for each module it
 loads; `ServeDriver` serves that one module.
+
+A driver that can take more modules sets `InstallAble` and is served with
+`plugin.ServeDriverOps`; a module it can remove again implements
+`adapter.Removable`. See
+[Adding and removing modules](../README.md#adding-and-removing-modules).
+
+```go
+plugin.ServeDriverOps(
+	plugin.Driver{Identity: id, InstallAble: true},
+	plugin.DriverOps{
+		Install: func(path string) error { return store.Add(path) },
+		Remove:  func(id string) error { return store.Delete(id) },
+	},
+	store.Modules()...,
+)
+```
 
 Settings declared in the driver's `metadata.json` are shared by all of its
 modules and shown on the driver's card. A module receives them by

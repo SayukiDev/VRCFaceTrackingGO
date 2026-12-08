@@ -36,10 +36,10 @@ mod serve;
 mod settings;
 mod tracking;
 
-pub use driver::{BoxModule, Driver, serve_driver};
+pub use driver::{BoxModule, Driver, DriverOps, serve_driver, serve_driver_with};
 pub use expressions::{EXPRESSION_COUNT, UnifiedExpression};
 pub use log::Logger;
-pub use metadata::{Description, Metadata, Support};
+pub use metadata::{Description, DriverModule, Identity, Metadata, Support};
 pub use serve::{serve, serve_io};
 pub use settings::{Setting, SettingValue, SettingValues};
 pub use tracking::{EyeData, HeadData, SingleEyeData, TrackingData, Vector2};
@@ -79,6 +79,13 @@ pub trait Module: Send {
     /// in a driver program.
     fn configure_driver(&mut self, settings: &SettingValues) {
         let _ = settings;
+    }
+
+    /// Whether the driver containing this module can remove it on its own
+    /// ([`DriverOps::remove`]). The host then offers to uninstall the
+    /// module without its driver. Only used in a driver program.
+    fn removable(&self) -> bool {
+        false
     }
 
     /// Opens the device. `avail` is what the host still needs; return the

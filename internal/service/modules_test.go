@@ -12,6 +12,7 @@ import (
 
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/logging"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager/testdriver"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/mixer"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/moduledata"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/oscquery"
@@ -37,7 +38,17 @@ func TestMain(m *testing.M) {
 			for _, m := range strings.Split(mods, ",") {
 				list = append(list, testModule(m))
 			}
-			plugin.ServeDriver(plugin.Driver{ID: id, Metadata: adapter.Metadata{Name: id, Settings: testSettings}}, list...)
+			d := plugin.Driver{Identity: plugin.Identity{ID: id, Metadata: adapter.Metadata{Name: id, Settings: testSettings}}}
+			if strings.HasPrefix(id, "open") {
+				testdriver.Serve(d, strings.Split(mods, ","), func(id string, removable bool) adapter.Module {
+					if removable {
+						return removableModule{testModule(id)}
+					}
+					return testModule(id)
+				})
+				return
+			}
+			plugin.ServeDriver(d, list...)
 			return
 		}
 		plugin.Serve(testModule(identity))
@@ -75,6 +86,11 @@ func (t testModule) Initialize(_ context.Context, _ *zap.Logger, avail adapter.S
 }
 func (t testModule) Update(context.Context, *tracking.TrackingData) error { return nil }
 func (t testModule) Teardown() error                                      { return nil }
+
+// removableModule is a module installed into a driver named "open...".
+type removableModule struct{ testModule }
+
+func (removableModule) RemoveAble() bool { return true }
 
 type nopListener struct{}
 
@@ -229,7 +245,7 @@ func TestUninstallKeepsOrDeletesData(t *testing.T) {
 	}
 
 	// Without deleteData the values survive for a reinstall.
-	if err := s.UninstallModule("alpha", false); err != nil {
+	if err := s.UninstallModule(s.ctx, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := installed(s); got != "beta,eye,face" {
@@ -239,7 +255,7 @@ func TestUninstallKeepsOrDeletesData(t *testing.T) {
 		t.Fatalf("data folders = %s", folders)
 	}
 
-	if err := s.UninstallModule("beta", true); err != nil {
+	if err := s.UninstallModule(s.ctx, "beta", true); err != nil {
 		t.Fatal(err)
 	}
 	if folders := dataFolders(t, dataDir); folders != "alpha,drv,eye" {
@@ -247,14 +263,14 @@ func TestUninstallKeepsOrDeletesData(t *testing.T) {
 	}
 
 	// A module of a driver cannot go alone, and keeps its data then.
-	if err := s.UninstallModule("eye", true); err == nil {
+	if err := s.UninstallModule(s.ctx, "eye", true); err == nil {
 		t.Fatal("uninstalled a module of a driver")
 	}
 	if folders := dataFolders(t, dataDir); folders != "alpha,drv,eye" {
 		t.Fatalf("data folders = %s", folders)
 	}
 	// The driver takes the data of its modules with it.
-	if err := s.UninstallModule("drv", true); err != nil {
+	if err := s.UninstallModule(s.ctx, "drv", true); err != nil {
 		t.Fatal(err)
 	}
 	if got := installed(s); got != "" {
@@ -263,6 +279,83 @@ func TestUninstallKeepsOrDeletesData(t *testing.T) {
 	if folders := dataFolders(t, dataDir); folders != "alpha" {
 		t.Fatalf("data folders = %s", folders)
 	}
+}
+
+func TestDriverModuleInstallAndRemove(t *testing.T) {
+	s, dataDir := moduleService(t, "alpha", "open:eye", "shut:fixed")
+	if d := s.DriverCatalog(); len(d) != 2 || !d[0].InstallAble || d[0].Name != "open" || d[1].InstallAble {
+		t.Fatalf("drivers = %+v", d)
+	}
+	module := func(id string) string {
+		path := filepath.Join(t.TempDir(), id+".txt")
+		if err := os.WriteFile(path, []byte(id), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	loaded := func() string {
+		s.loading.Wait()
+		var ids []string
+		for _, m := range s.Modules() {
+			ids = append(ids, m.ID)
+		}
+		return strings.Join(ids, ",")
+	}
+	s.router.Initialize(s.ctx)
+
+	if err := s.InstallDriverModule(s.ctx, "shut", module("face")); err == nil {
+		t.Fatal("installed into a driver that is not InstallAble")
+	}
+	// Installing reloads by itself: the new module is listed, and the
+	// modules that were stopped for it run again.
+	if err := s.InstallDriverModule(s.ctx, "open", module("face")); err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded(); got != "alpha" || s.ModuleConfigDirty() {
+		t.Fatalf("loaded = %s, dirty = %v", got, s.ModuleConfigDirty())
+	}
+	if got := installed(s); got != "alpha,eye,fixed,face" {
+		t.Fatalf("installed = %s", got)
+	}
+	for _, m := range s.ModuleCatalog() {
+		if m.RemoveAble != (m.ID == "face") {
+			t.Fatalf("%s removable = %v", m.ID, m.RemoveAble)
+		}
+	}
+
+	if _, err := s.SetModuleSettings("face", map[string]any{"port": 9.0}); err != nil {
+		t.Fatal(err)
+	}
+	// Only what the driver marks RemoveAble goes on its own.
+	if err := s.UninstallModule(s.ctx, "eye", true); err == nil {
+		t.Fatal("uninstalled a module the driver cannot remove")
+	}
+	if err := s.UninstallModule(s.ctx, "face", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded(); got != "alpha" || s.ModuleConfigDirty() {
+		t.Fatalf("loaded = %s, dirty = %v", got, s.ModuleConfigDirty())
+	}
+	if got := installed(s); got != "alpha,eye,fixed" {
+		t.Fatalf("installed = %s", got)
+	}
+	if folders := dataFolders(t, dataDir); folders != "face" {
+		t.Fatalf("data folders = %s", folders)
+	}
+
+	// With deleteData the settings go too.
+	if err := s.InstallDriverModule(s.ctx, "open", module("face")); err != nil {
+		t.Fatal(err)
+	}
+	s.loading.Wait()
+	if err := s.UninstallModule(s.ctx, "face", true); err != nil {
+		t.Fatal(err)
+	}
+	s.loading.Wait()
+	if folders := dataFolders(t, dataDir); folders != "" {
+		t.Fatalf("data folders = %s", folders)
+	}
+	s.router.Teardown()
 }
 
 func TestUninstallAllModules(t *testing.T) {

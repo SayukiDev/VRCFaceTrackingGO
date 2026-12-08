@@ -3,7 +3,7 @@ use std::io;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::log::Logger;
-use crate::metadata::{Description, Support};
+use crate::metadata::{Description, Identity, Support};
 use crate::protocol::*;
 use crate::settings::{Args, SettingValues};
 use crate::tracking::TrackingData;
@@ -28,13 +28,7 @@ pub fn serve<M: Module>(mut module: M) -> ! {
         std::process::exit(2)
     };
     if args.info {
-        print_description(&Description {
-            kind: None,
-            id: module.id().to_owned(),
-            metadata: module.metadata(),
-            supported: module.supported(),
-            modules: Vec::new(),
-        })
+        print_description(&describe(&module))
     }
 
     let name = module.id().to_owned();
@@ -47,8 +41,20 @@ pub fn serve<M: Module>(mut module: M) -> ! {
     run_host(module, &name)
 }
 
+/// Returns what `--info` says about `module`.
+pub(crate) fn describe<M: Module>(module: &M) -> Description {
+    Description {
+        identity: Identity {
+            kind: None,
+            id: module.id().to_owned(),
+            metadata: module.metadata(),
+        },
+        supported: module.supported(),
+    }
+}
+
 /// Prints `d` for `--info` and exits.
-pub(crate) fn print_description(d: &Description) -> ! {
+pub(crate) fn print_description<D: serde::Serialize>(d: &D) -> ! {
     match serde_json::to_string(d) {
         Ok(json) => {
             println!("{json}");

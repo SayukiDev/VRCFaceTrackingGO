@@ -15,16 +15,9 @@ import (
 
 // ModuleInfo is the UI facing view of a loaded module.
 type ModuleInfo struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// Active is true when at least one tracking kind is switched on.
-	Active bool `json:"active"`
-	// UsingEye / UsingExpression say what the module was granted; the
-	// *Active flags say whether that data is currently passed through.
-	UsingEye         bool `json:"usingEye"`
-	UsingExpression  bool `json:"usingExpression"`
-	EyeActive        bool `json:"eyeActive"`
-	ExpressionActive bool `json:"expressionActive"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Activity `json:",inline"`
 	// Stale is set while an active module has not delivered new data for
 	// a while (device off, stream stopped, ...).
 	Stale bool     `json:"stale"`
@@ -238,11 +231,10 @@ func (r *Router) start(ctx context.Context, cands []candidate) {
 		e := &entry{
 			mod: mod,
 			info: ModuleInfo{
-				ID:              c.info.ID,
-				Name:            name,
-				UsingEye:        granted.Eye,
-				UsingExpression: granted.Expression,
-				Icons:           EncodeIcons(c.info.Metadata.Icons),
+				ID:       c.info.ID,
+				Name:     name,
+				Activity: Activity{UsingEye: granted.Eye, UsingExpression: granted.Expression},
+				Icons:    EncodeIcons(c.info.Metadata.Icons),
 			},
 			manual: c.manual.Eye && granted.Eye || c.manual.Expression && granted.Expression,
 			since:  time.Now(),

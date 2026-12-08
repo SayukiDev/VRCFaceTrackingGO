@@ -39,6 +39,9 @@ const (
 	defaultRestartDelay = time.Second
 )
 
+// ChangeTimeout bounds one --install or --remove of a driver program.
+const ChangeTimeout = time.Minute
+
 // ErrRunning is returned when a running module would be replaced or
 // removed.
 var ErrRunning = errors.New("module is running")
@@ -46,7 +49,7 @@ var ErrRunning = errors.New("module is running")
 // Info is an installed module: a module program or one of the modules
 // inside a driver program.
 type Info struct {
-	plugin.Description
+	plugin.DriverModule `json:",inline"`
 	// Path is the module program, or the driver program containing it.
 	Path string `json:"path"`
 	// Driver is the ID of the driver containing the module; empty for a
@@ -66,8 +69,8 @@ func (i Info) source() string {
 // DriverInfo is an installed driver program. Drivers are never started
 // themselves; the modules they contain are listed by Installed.
 type DriverInfo struct {
-	plugin.Description
-	Path string `json:"path"`
+	plugin.Driver `json:",inline"`
+	Path          string `json:"path"`
 }
 
 // programFile is a scanned module or driver program.
@@ -76,26 +79,25 @@ type programFile struct {
 	loc  format.Location
 }
 
+// id returns the ID of the program itself: the module or the driver.
+func (p programFile) id() string { return p.desc.Identity().ID }
+
 // modules returns the loadable modules of p.
 func (p programFile) modules() []Info {
-	if !p.desc.IsDriver() {
-		return []Info{{Description: p.desc, Path: p.loc.Program}}
+	driver := ""
+	if p.desc.IsDriver() {
+		driver = p.id()
 	}
-	out := make([]Info, 0, len(p.desc.Modules))
-	for _, d := range p.desc.Modules {
-		out = append(out, Info{Description: d, Path: p.loc.Program, Driver: p.desc.ID})
+	mods := p.desc.Modules()
+	out := make([]Info, 0, len(mods))
+	for _, m := range mods {
+		out = append(out, Info{DriverModule: m, Path: p.loc.Program, Driver: driver})
 	}
 	return out
 }
 
 // ids returns every ID p claims: its own and those of its modules.
-func (p programFile) ids() []string {
-	out := []string{p.desc.ID}
-	for _, d := range p.desc.Modules {
-		out = append(out, d.ID)
-	}
-	return out
-}
+func (p programFile) ids() []string { return p.desc.IDs() }
 
 // Manager manages the module programs in one directory.
 type Manager struct {
@@ -183,7 +185,7 @@ func (m *Manager) Drivers() []DriverInfo {
 	var out []DriverInfo
 	for _, p := range m.programs {
 		if p.desc.IsDriver() {
-			out = append(out, DriverInfo{Description: p.desc, Path: p.loc.Program})
+			out = append(out, DriverInfo{Driver: *p.desc.Driver, Path: p.loc.Program})
 		}
 	}
 	return out
@@ -209,7 +211,7 @@ func (m *Manager) infoLocked(id string) (Info, bool) {
 
 // indexLocked returns the program whose own ID (module or driver) is id.
 func (m *Manager) indexLocked(id string) int {
-	return slices.IndexFunc(m.programs, func(p programFile) bool { return p.desc.ID == id })
+	return slices.IndexFunc(m.programs, func(p programFile) bool { return p.id() == id })
 }
 
 // runningLocked reports whether a module of p is running.
@@ -254,7 +256,7 @@ func (m *Manager) Scan(ctx context.Context) []Info {
 	programs := make([]programFile, 0, len(scanned))
 	taken := map[string]bool{}
 	for _, p := range scanned {
-		if p.desc.ID == "" {
+		if p.id() == "" {
 			continue
 		}
 		ids := p.ids()
@@ -304,23 +306,19 @@ func (m *Manager) Install(ctx context.Context, src string) (plugin.Description, 
 		return plugin.Description{}, err
 	}
 	p := programFile{desc: desc}
+	id := p.id()
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	i := m.indexLocked(desc.ID)
+	i := m.indexLocked(id)
 	if m.runningLocked(p) || i >= 0 && m.runningLocked(m.programs[i]) {
-		return plugin.Description{}, fmt.Errorf("install %s: %w", desc.ID, ErrRunning)
+		return plugin.Description{}, fmt.Errorf("install %s: %w", id, ErrRunning)
 	}
-	for j, other := range m.programs {
-		if j == i {
-			continue
-		}
-		if k := slices.IndexFunc(p.ids(), func(id string) bool { return slices.Contains(other.ids(), id) }); k >= 0 {
-			return plugin.Description{}, fmt.Errorf("install %s: ID %s is already used by %s", desc.ID, p.ids()[k], other.desc.ID)
-		}
+	if clash, other := m.clashLocked(p, i); clash != "" {
+		return plugin.Description{}, fmt.Errorf("install %s: ID %s is already used by %s", id, clash, other)
 	}
-	if p.loc, err = staged.Install(m.dir, desc.ID); err != nil {
-		return plugin.Description{}, fmt.Errorf("install %s: %w", desc.ID, err)
+	if p.loc, err = staged.Install(m.dir, id); err != nil {
+		return plugin.Description{}, fmt.Errorf("install %s: %w", id, err)
 	}
 
 	if i >= 0 {
@@ -336,13 +334,146 @@ func (m *Manager) Install(ctx context.Context, src string) (plugin.Description, 
 		m.programs = append(m.programs, p)
 		slices.SortFunc(m.programs, func(a, b programFile) int { return strings.Compare(a.loc.Root, b.loc.Root) })
 	}
-	m.logger.Info("Module installed", zap.String("id", desc.ID), zap.String("name", desc.Metadata.Name), zap.Bool("driver", desc.IsDriver()))
+	m.logger.Info("Module installed", zap.String("id", id), zap.String("name", desc.Identity().Metadata.Name), zap.Bool("driver", desc.IsDriver()))
 	return desc, nil
+}
+
+// clashLocked returns an ID of p that another installed program claims,
+// and the ID of that program. The program at index self is p itself.
+func (m *Manager) clashLocked(p programFile, self int) (id, other string) {
+	for j, o := range m.programs {
+		if j == self {
+			continue
+		}
+		taken := o.ids()
+		if k := slices.IndexFunc(p.ids(), func(id string) bool { return slices.Contains(taken, id) }); k >= 0 {
+			return p.ids()[k], o.id()
+		}
+	}
+	return "", ""
+}
+
+// InstallInto adds the module at src to the installed driver driverID,
+// which must be InstallAble: the driver program is run with --install and
+// does the work. The driver's modules must not be running. The module list
+// of the driver is read again; the new modules run after the next Start.
+func (m *Manager) InstallInto(ctx context.Context, driverID, src string) (plugin.Driver, error) {
+	src, err := filepath.Abs(src)
+	if err != nil {
+		return plugin.Driver{}, err
+	}
+	m.mu.Lock()
+	i := m.indexLocked(driverID)
+	if i < 0 || !m.programs[i].desc.IsDriver() {
+		m.mu.Unlock()
+		return plugin.Driver{}, fmt.Errorf("unknown driver %q", driverID)
+	}
+	p := m.programs[i]
+	running := m.runningLocked(p)
+	m.mu.Unlock()
+	if !p.desc.Driver.InstallAble {
+		return plugin.Driver{}, fmt.Errorf("driver %s cannot install modules", driverID)
+	}
+	if running {
+		return plugin.Driver{}, fmt.Errorf("install into %s: %w", driverID, ErrRunning)
+	}
+
+	// The driver runs without the lock: it may take a while.
+	if err := change(ctx, plugin.RunInstall, p.loc.Program, src); err != nil {
+		return plugin.Driver{}, fmt.Errorf("install into %s: %w", driverID, err)
+	}
+	clash, other, err := m.reread(ctx, p)
+	if err != nil {
+		return plugin.Driver{}, fmt.Errorf("install into %s: %w", driverID, err)
+	}
+	if clash != "" {
+		// Take the module out again where the driver can; either way the
+		// list is read once more so it matches what is on disk.
+		if !slices.Contains(p.ids(), clash) {
+			if err := change(ctx, plugin.RunRemove, p.loc.Program, clash); err != nil {
+				m.logger.Warn("Failed to remove the clashing module again", zap.String("id", clash), zap.Error(err))
+			}
+			if _, _, err := m.reread(ctx, p); err != nil {
+				m.logger.Warn("Failed to read the driver again", zap.String("id", driverID), zap.Error(err))
+			}
+		}
+		return plugin.Driver{}, fmt.Errorf("install into %s: ID %s is already used by %s", driverID, clash, other)
+	}
+	m.logger.Info("Module installed into driver", zap.String("driver", driverID), zap.String("source", src))
+	for _, d := range m.Drivers() {
+		if d.ID == driverID {
+			return d.Driver, nil
+		}
+	}
+	return plugin.Driver{}, fmt.Errorf("unknown driver %q", driverID)
+}
+
+// Remove takes the module id out of the driver containing it. The module
+// must be RemoveAble and not running; the driver program is run with
+// --remove and does the work.
+func (m *Manager) Remove(ctx context.Context, id string) error {
+	m.mu.Lock()
+	info, ok := m.infoLocked(id)
+	i := m.indexLocked(info.Driver)
+	var p programFile
+	if i >= 0 {
+		p = m.programs[i]
+	}
+	running := m.running[id] != nil
+	m.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("unknown module %q", id)
+	}
+	if info.Driver == "" || i < 0 || !info.RemoveAble {
+		return fmt.Errorf("module %s cannot be removed on its own", id)
+	}
+	if running {
+		return fmt.Errorf("remove %s: %w", id, ErrRunning)
+	}
+	if err := change(ctx, plugin.RunRemove, p.loc.Program, id); err != nil {
+		return fmt.Errorf("remove %s: %w", id, err)
+	}
+	if _, _, err := m.reread(ctx, p); err != nil {
+		return fmt.Errorf("remove %s: %w", id, err)
+	}
+	m.logger.Info("Module removed from driver", zap.String("id", id), zap.String("driver", info.Driver))
+	return nil
+}
+
+// change runs one --install or --remove of the driver program at path.
+func change(ctx context.Context, run func(ctx context.Context, path, arg string) error, path, arg string) error {
+	ctx, cancel := context.WithTimeout(ctx, ChangeTimeout)
+	defer cancel()
+	return run(ctx, path, arg)
+}
+
+// reread runs the driver program p with --info again after its modules
+// changed and stores the new description. It also returns an ID of the
+// driver that another installed program claims, and that program's ID.
+func (m *Manager) reread(ctx context.Context, p programFile) (clash, other string, err error) {
+	desc, err := format.Validate(ctx, p.loc.Program)
+	if err != nil {
+		return "", "", err
+	}
+	if !desc.IsDriver() || desc.Identity().ID != p.id() {
+		return "", "", fmt.Errorf("%s no longer describes driver %s", p.loc.Program, p.id())
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := m.indexLocked(p.id())
+	if i < 0 {
+		return "", "", fmt.Errorf("unknown driver %q", p.id())
+	}
+	m.programs[i].desc = desc
+	clash, other = m.clashLocked(m.programs[i], i)
+	return clash, other, nil
 }
 
 // Uninstall deletes an installed module or driver program. The modules
 // inside a driver can only be removed with the driver. A program whose
 // modules are running cannot be removed.
+//
+// Remove takes a single module out of a driver, where the driver allows it.
 func (m *Manager) Uninstall(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -375,7 +506,7 @@ func (m *Manager) Start(ctx context.Context, id string, avail adapter.Support) (
 	running := m.running[id] != nil
 	var driver []adapter.Setting
 	if i := m.indexLocked(info.Driver); ok && info.Driver != "" && i >= 0 {
-		driver = m.programs[i].desc.Metadata.Settings
+		driver = m.programs[i].desc.Identity().Metadata.Settings
 	}
 	m.mu.Unlock()
 	if !ok {

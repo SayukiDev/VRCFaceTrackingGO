@@ -28,13 +28,24 @@ export class Driver {
      * UsageInstructions tell the user what to set up before using it.
      */
     "usageInstructions": string;
+
+    /**
+     * data: URIs
+     */
     "icons": string[];
 
     /**
-     * Settings are the settings the driver declares, shared by its
-     * modules. Their values come from ModuleSettings.
+     * Settings are the settings it declares; those of a driver are shared
+     * by its modules. Their values are kept outside the router
+     * (service.ModuleSettings).
      */
     "settings": adapter$0.Setting[];
+
+    /**
+     * InstallAble says modules can be added to the driver
+     * (InstallDriverModule).
+     */
+    "installable": boolean;
 
     /** Creates a new Driver instance. */
     constructor($$source: Partial<Driver> = {}) {
@@ -64,6 +75,9 @@ export class Driver {
         }
         if (!("settings" in $$source)) {
             this["settings"] = [];
+        }
+        if (!("installable" in $$source)) {
+            this["installable"] = false;
         }
 
         Object.assign(this, $$source);

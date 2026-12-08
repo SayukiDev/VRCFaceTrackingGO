@@ -107,14 +107,27 @@ func (m *Module) Configure(values adapter.SettingValues) {
 
 ```go
 func main() {
-	plugin.ServeDriver(plugin.Driver{
+	plugin.ServeDriver(plugin.Driver{Identity: plugin.Identity{
 		ID:       "MyDriver",
 		Metadata: adapter.MustLoadMetadata(files, "metadata.json"),
-	}, face.New(), eye.New())
+	}}, face.New(), eye.New())
 }
 ```
 
 ホストは読み込むモジュールごとに `--source=<id>` を付けて起動します。`ServeDriver` はその 1 つのモジュールを提供します。
+
+モジュールを追加できるドライバーは `InstallAble` を設定し、`plugin.ServeDriverOps` で起動します。あとから取り除けるモジュールは `adapter.Removable` を実装します。[モジュールの追加と削除](../README.ja.md#モジュールの追加と削除)を参照してください。
+
+```go
+plugin.ServeDriverOps(
+	plugin.Driver{Identity: id, InstallAble: true},
+	plugin.DriverOps{
+		Install: func(path string) error { return store.Add(path) },
+		Remove:  func(id string) error { return store.Delete(id) },
+	},
+	store.Modules()...,
+)
+```
 
 ドライバーの `metadata.json` で宣言した設定は、内包するすべてのモジュールで共有され、ドライバーのカードに表示されます。モジュールは `adapter.DriverConfigurable` を実装して受け取ります。`ConfigureDriver` は `Configure` より先に呼ばれます。モジュールが自分の `Metadata` で独自の設定を宣言することもできます。
 

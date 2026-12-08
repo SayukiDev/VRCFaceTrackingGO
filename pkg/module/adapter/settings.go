@@ -260,3 +260,10 @@ func number(v any) (float64, bool) {
 	}
 	return n, !math.IsNaN(n) && !math.IsInf(n, 0)
 }
+
+// Removable is implemented by a module of a driver program that the driver
+// can take out on its own (plugin.DriverOps.Remove). The host then offers
+// to uninstall the module without its driver.
+type Removable interface {
+	RemoveAble() bool
+}

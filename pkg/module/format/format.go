@@ -56,11 +56,7 @@ var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // ValidateIDs checks that every ID a program claims (its own and those of
 // a driver's modules) is usable as a file name.
 func ValidateIDs(desc plugin.Description) error {
-	ids := []string{desc.ID}
-	for _, m := range desc.Modules {
-		ids = append(ids, m.ID)
-	}
-	for _, id := range ids {
+	for _, id := range desc.IDs() {
 		if !validID.MatchString(id) {
 			return fmt.Errorf("invalid module ID %q", id)
 		}

@@ -103,18 +103,10 @@ func (s *Service) SetTrackingAssignment(a router.Assignment) error {
 // Driver describes an installed driver for the Modules page. A driver is
 // never loaded itself; its modules appear in the module catalog.
 type Driver struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Author      string `json:"author"`
-	Version     string `json:"version"`
-	PageURL     string `json:"pageUrl"`
-	// UsageInstructions tell the user what to set up before using it.
-	UsageInstructions string   `json:"usageInstructions"`
-	Icons             []string `json:"icons"`
-	// Settings are the settings the driver declares, shared by its
-	// modules. Their values come from ModuleSettings.
-	Settings []adapter.Setting `json:"settings"`
+	router.Details `json:",inline"`
+	// InstallAble says modules can be added to the driver
+	// (InstallDriverModule).
+	InstallAble bool `json:"installable"`
 }
 
 // DriverCatalog returns the installed drivers.
@@ -122,18 +114,7 @@ func (s *Service) DriverCatalog() []Driver {
 	drivers := s.modules.Drivers()
 	out := make([]Driver, 0, len(drivers))
 	for _, d := range drivers {
-		md := d.Metadata
-		out = append(out, Driver{
-			ID:                d.ID,
-			Name:              md.Name,
-			Description:       md.Description,
-			Author:            md.Author,
-			Version:           md.Version,
-			PageURL:           md.PageURL,
-			UsageInstructions: md.UsageInstructions,
-			Icons:             router.EncodeIcons(md.Icons),
-			Settings:          md.Settings,
-		})
+		out = append(out, Driver{Details: router.NewDetails(d.Identity), InstallAble: d.InstallAble})
 	}
 	return out
 }
@@ -146,7 +127,7 @@ func (s *Service) InstallModule(ctx context.Context, path string) (plugin.Descri
 	if err != nil {
 		return plugin.Description{}, err
 	}
-	s.unloadProgram(desc.ID)
+	s.unloadProgram(desc.Identity().ID)
 	s.unloadModules(desc)
 	desc, err = s.modules.Install(ctx, path)
 	if err != nil {
@@ -156,13 +137,37 @@ func (s *Service) InstallModule(ctx context.Context, path string) (plugin.Descri
 	return desc, nil
 }
 
+// InstallDriverModule adds the module at path to the installed driver
+// driverID, which must be InstallAble, and reloads the modules: the driver
+// lists its modules anew and the new one starts. The driver's running
+// modules are stopped first.
+func (s *Service) InstallDriverModule(ctx context.Context, driverID, path string) error {
+	s.unloadProgram(driverID)
+	_, err := s.modules.InstallInto(ctx, driverID, path)
+	// Reload after a failure too: the driver's modules were stopped.
+	s.modulesInstalledChanged()
+	s.ReloadModules()
+	return err
+}
+
 // UninstallModule stops (if running) and removes an installed module or
-// driver. Modules inside a driver cannot be removed on their own. With
+// driver. A module inside a driver can only be removed on its own when the
+// driver says it is RemoveAble; the modules are reloaded afterwards. With
 // deleteData the stored data of the program (and of every module of a
 // driver) is deleted too; otherwise it is kept for a later reinstall.
-func (s *Service) UninstallModule(id string, deleteData bool) error {
+func (s *Service) UninstallModule(ctx context.Context, id string, deleteData bool) error {
 	if info, ok := s.modules.Info(id); ok && info.Driver != "" {
-		return fmt.Errorf("module %s is part of driver %s and can only be uninstalled with it", id, info.Driver)
+		if !info.RemoveAble {
+			return fmt.Errorf("module %s is part of driver %s and can only be uninstalled with it", id, info.Driver)
+		}
+		s.router.Unload(id)
+		err := s.modules.Remove(ctx, id)
+		s.modulesInstalledChanged()
+		s.ReloadModules()
+		if err != nil || !deleteData {
+			return err
+		}
+		return s.data.Remove(id)
 	}
 	ids := s.programIDs(id)
 	s.unloadProgram(id)
@@ -279,7 +284,7 @@ func (s *Service) SetModuleSettings(id string, values map[string]any) (map[strin
 func (s *Service) unloadProgram(id string) {
 	for _, d := range s.modules.Drivers() {
 		if d.ID == id {
-			s.unloadModules(d.Description)
+			s.unloadModules(plugin.Description{Driver: &d.Driver})
 			return
 		}
 	}
@@ -288,11 +293,7 @@ func (s *Service) unloadProgram(id string) {
 
 // unloadModules stops the running modules desc describes.
 func (s *Service) unloadModules(desc plugin.Description) {
-	if !desc.IsDriver() {
-		s.router.Unload(desc.ID)
-		return
-	}
-	for _, m := range desc.Modules {
+	for _, m := range desc.Modules() {
 		s.router.Unload(m.ID)
 	}
 }

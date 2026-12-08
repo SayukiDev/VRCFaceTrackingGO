@@ -128,30 +128,54 @@ export class Registered {
     "author": string;
     "version": string;
     "pageUrl": string;
+
+    /**
+     * UsageInstructions tell the user what to set up before using it.
+     */
     "usageInstructions": string;
+
+    /**
+     * data: URIs
+     */
     "icons": string[];
+
+    /**
+     * Settings are the settings it declares; those of a driver are shared
+     * by its modules. Their values are kept outside the router
+     * (service.ModuleSettings).
+     */
+    "settings": adapter$0.Setting[];
 
     /**
      * Driver is the ID of the driver containing the module, if any.
      */
     "driver": string;
+
+    /**
+     * RemoveAble says a module of a driver can be uninstalled without the
+     * driver.
+     */
+    "removable": boolean;
     "supportsEye": boolean;
     "supportsExpression": boolean;
     "enabled": boolean;
     "useEye": boolean;
     "useExpression": boolean;
     "loaded": boolean;
+
+    /**
+     * Active is true when at least one tracking kind is switched on.
+     */
     "active": boolean;
+
+    /**
+     * UsingEye / UsingExpression say what the module was granted; the
+     * *Active flags say whether that data is currently passed through.
+     */
     "usingEye": boolean;
     "usingExpression": boolean;
     "eyeActive": boolean;
     "expressionActive": boolean;
-
-    /**
-     * Settings are the settings the module declares. Their values are kept
-     * outside the router (service.ModuleSettings).
-     */
-    "settings": adapter$0.Setting[];
 
     /** Creates a new Registered instance. */
     constructor($$source: Partial<Registered> = {}) {
@@ -179,8 +203,14 @@ export class Registered {
         if (!("icons" in $$source)) {
             this["icons"] = [];
         }
+        if (!("settings" in $$source)) {
+            this["settings"] = [];
+        }
         if (!("driver" in $$source)) {
             this["driver"] = "";
+        }
+        if (!("removable" in $$source)) {
+            this["removable"] = false;
         }
         if (!("supportsEye" in $$source)) {
             this["supportsEye"] = false;
@@ -215,9 +245,6 @@ export class Registered {
         if (!("expressionActive" in $$source)) {
             this["expressionActive"] = false;
         }
-        if (!("settings" in $$source)) {
-            this["settings"] = [];
-        }
 
         Object.assign(this, $$source);
     }
@@ -227,13 +254,13 @@ export class Registered {
      */
     static createFrom($$source: any = {}): Registered {
         const $$createField7_0 = $$createType0;
-        const $$createField20_0 = $$createType2;
+        const $$createField8_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("icons" in $$parsedSource) {
             $$parsedSource["icons"] = $$createField7_0($$parsedSource["icons"]);
         }
         if ("settings" in $$parsedSource) {
-            $$parsedSource["settings"] = $$createField20_0($$parsedSource["settings"]);
+            $$parsedSource["settings"] = $$createField8_0($$parsedSource["settings"]);
         }
         return new Registered($$parsedSource as Partial<Registered>);
     }

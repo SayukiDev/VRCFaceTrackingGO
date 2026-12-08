@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/module/adapter"
@@ -28,32 +30,129 @@ type namedModule struct {
 func (m *namedModule) ID() string { return m.id }
 
 func TestValidateDriver(t *testing.T) {
-	mod := func(id string) Description { return Description{ID: id} }
+	mod := func(id string) DriverModule { return DriverModule{Module: Module{Identity: Identity{ID: id}}} }
+	drv := func(md adapter.Metadata, mods ...DriverModule) Description {
+		return Description{Driver: &Driver{Identity: Identity{Kind: KindDriver, ID: "d", Metadata: md}, Modules: mods}}
+	}
 	// A setting without a default.
-	badSettings := []adapter.Setting{{Key: "port", Type: adapter.SettingInt}}
-	goodSettings := []adapter.Setting{{Key: "port", Type: adapter.SettingInt, Default: 1}}
+	badSettings := adapter.Metadata{Settings: []adapter.Setting{{Key: "port", Type: adapter.SettingInt}}}
+	goodSettings := adapter.Metadata{Settings: []adapter.Setting{{Key: "port", Type: adapter.SettingInt, Default: 1}}}
+	withSettings := func(md adapter.Metadata) DriverModule {
+		m := mod("a")
+		m.Metadata = md
+		return m
+	}
+	nested := mod("e")
+	nested.Kind = KindDriver
 	for name, d := range map[string]Description{
-		"empty driver":          {Kind: KindDriver, ID: "d"},
-		"duplicate":             {Kind: KindDriver, ID: "d", Modules: []Description{mod("a"), mod("a")}},
-		"driver ID reuse":       {Kind: KindDriver, ID: "d", Modules: []Description{mod("d")}},
-		"nested":                {Kind: KindDriver, ID: "d", Modules: []Description{{Kind: KindDriver, ID: "e", Modules: []Description{mod("a")}}}},
-		"unknown kind":          {Kind: "plugin", ID: "d"},
-		"module with modules":   {ID: "d", Modules: []Description{mod("a")}},
-		"module setting":        {ID: "d", Metadata: adapter.Metadata{Settings: badSettings}},
-		"driver setting":        {Kind: KindDriver, ID: "d", Metadata: adapter.Metadata{Settings: badSettings}, Modules: []Description{mod("a")}},
-		"driver module setting": {Kind: KindDriver, ID: "d", Modules: []Description{{ID: "a", Metadata: adapter.Metadata{Settings: badSettings}}}},
+		"nothing":               {},
+		"no ID":                 {Module: &Module{}},
+		"empty driver":          drv(adapter.Metadata{}),
+		"duplicate":             drv(adapter.Metadata{}, mod("a"), mod("a")),
+		"driver ID reuse":       drv(adapter.Metadata{}, mod("d")),
+		"nested":                drv(adapter.Metadata{}, nested),
+		"module setting":        {Module: &Module{Identity: Identity{ID: "d", Metadata: badSettings}}},
+		"driver setting":        drv(badSettings, mod("a")),
+		"driver module setting": drv(adapter.Metadata{}, withSettings(badSettings)),
 	} {
 		if err := d.validate(); err == nil {
 			t.Errorf("%s accepted", name)
 		}
 	}
-	if err := (Description{Kind: KindDriver, ID: "d", Modules: []Description{mod("a"), mod("b")}}).validate(); err != nil {
+	if err := drv(adapter.Metadata{}, mod("a"), mod("b")).validate(); err != nil {
 		t.Fatal(err)
 	}
 	// A driver and its modules may use the same setting keys.
-	withSettings := Description{Kind: KindDriver, ID: "d", Metadata: adapter.Metadata{Settings: goodSettings},
-		Modules: []Description{{ID: "a", Metadata: adapter.Metadata{Settings: goodSettings}}}}
-	if err := withSettings.validate(); err != nil {
+	if err := drv(goodSettings, withSettings(goodSettings)).validate(); err != nil {
 		t.Fatal(err)
+	}
+	// A driver that installs modules may have none yet.
+	empty := drv(adapter.Metadata{})
+	empty.Driver.InstallAble = true
+	if err := empty.validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDescriptionJSON(t *testing.T) {
+	var d Description
+	// What programs built before DriverModule and InstallAble print.
+	old := `{"kind":"driver","id":"d","metadata":{"name":"D"},"modules":[{"id":"a","metadata":{"name":"A"},"supported":{"eye":true,"expression":false}}]}`
+	if err := json.Unmarshal([]byte(old), &d); err != nil {
+		t.Fatal(err)
+	}
+	if !d.IsDriver() || d.Module != nil || d.Driver.InstallAble || d.Identity().Metadata.Name != "D" {
+		t.Fatalf("driver = %+v", d.Driver)
+	}
+	if m := d.Modules(); len(m) != 1 || m[0].ID != "a" || !m[0].Supported.Eye || m[0].RemoveAble {
+		t.Fatalf("modules = %+v", m)
+	}
+	if got := strings.Join(d.IDs(), ","); got != "d,a" {
+		t.Fatalf("IDs = %s", got)
+	}
+
+	if err := json.Unmarshal([]byte(`{"id":"m","metadata":{"name":"M"},"supported":{"eye":false,"expression":true}}`), &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.IsDriver() || d.Module.ID != "m" || !d.Module.Supported.Expression || len(d.Modules()) != 1 {
+		t.Fatalf("module = %+v", d)
+	}
+	if err := json.Unmarshal([]byte(`{"kind":"plugin","id":"m"}`), &d); err == nil {
+		t.Fatal("unknown kind accepted")
+	}
+
+	// Embedded structs are written inline, and the new flags round-trip.
+	drv := describeDriver(Driver{Identity: Identity{ID: "d"}, InstallAble: true}, []adapter.Module{&removableModule{namedModule{id: "a"}}, &namedModule{id: "b"}})
+	raw, err := json.Marshal(Description{Driver: drv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var flat map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &flat); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"kind", "id", "metadata", "installable", "modules"} {
+		if _, ok := flat[key]; !ok {
+			t.Fatalf("no %q in %s", key, raw)
+		}
+	}
+	if err := json.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	if m := d.Modules(); !d.Driver.InstallAble || len(m) != 2 || !m[0].RemoveAble || m[1].RemoveAble {
+		t.Fatalf("round trip = %s", raw)
+	}
+}
+
+// removableModule is a module its driver can remove.
+type removableModule struct{ namedModule }
+
+func (*removableModule) RemoveAble() bool { return true }
+
+func TestDriverChange(t *testing.T) {
+	var installed, removed string
+	ops := DriverOps{
+		Install: func(path string) error { installed = path; return nil },
+		Remove:  func(id string) error { removed = id; return nil },
+	}
+	mods := []adapter.Module{&removableModule{namedModule{id: "a"}}, &namedModule{id: "b"}}
+	fixed := describeDriver(Driver{Identity: Identity{ID: "d"}}, mods)
+	if err := fixed.change(ops, "/tmp/x", ""); err == nil || installed != "" {
+		t.Fatal("a driver that is not InstallAble installed a module")
+	}
+	open := describeDriver(Driver{Identity: Identity{ID: "d"}, InstallAble: true}, mods)
+	if err := open.change(DriverOps{}, "/tmp/x", ""); err == nil {
+		t.Fatal("installed without an Install operation")
+	}
+	if err := open.change(ops, "/tmp/x", ""); err != nil || installed != "/tmp/x" {
+		t.Fatalf("install = %q, %v", installed, err)
+	}
+	for _, id := range []string{"b", "missing"} {
+		if err := open.change(ops, "", id); err == nil || removed != "" {
+			t.Fatalf("removed %q", id)
+		}
+	}
+	if err := open.change(ops, "", "a"); err != nil || removed != "a" {
+		t.Fatalf("remove = %q, %v", removed, err)
 	}
 }

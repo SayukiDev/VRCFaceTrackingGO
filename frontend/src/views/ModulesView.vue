@@ -10,7 +10,7 @@ import {
   Info16Regular, Info24Regular, Open16Regular, Person16Regular, Settings24Regular,
 } from '@vicons/fluent'
 import {
-  GetDriverCatalog, GetModuleCatalog, GetModuleConfigDirty, InstallModule, OpenURL, ReloadModules, SetModuleEnabled, SetModuleOrder,
+  GetDriverCatalog, GetModuleCatalog, GetModuleConfigDirty, InstallDriverModule, InstallModule, OpenURL, ReloadModules, SetModuleEnabled, SetModuleOrder,
   SetModuleUse, UninstallModule,
 } from '@go/app/app'
 import type * as router from '@go/internal/router'
@@ -110,11 +110,30 @@ async function install() {
   }
 }
 
-// Modules inside a driver cannot be uninstalled on their own; only the
-// driver (m is then a driver) can. The dialog also asks whether the saved
-// settings go too.
-function uninstall(m: { id: string; name: string }, question: string) {
+// A driver that is installable takes modules of its own kind; it installs
+// the chosen file itself and the modules are reloaded right away.
+async function installInto(d: service.Driver) {
+  reloading.value = true
+  try {
+    if (await InstallDriverModule(d.id)) {
+      message.success(t('modules.installedIntoDriver', { name: d.name }))
+      tab.value = 'modules'
+    } else {
+      reloading.value = false
+    }
+  } catch (e) {
+    message.error(String(e))
+  }
+  await refresh()
+}
+
+// A module inside a driver can only be uninstalled on its own when the
+// driver marks it removable; otherwise only the driver (m is then a driver)
+// can. The dialog also asks whether the saved settings go too. Removing a
+// module from its driver reloads the modules (reloads).
+function uninstall(m: { id: string; name: string }, question: string, reloads = false) {
   confirmUninstall(question, async (deleteData) => {
+    if (reloads) reloading.value = true
     try {
       await UninstallModule(m.id, deleteData)
       message.success(t('modules.uninstalled', { name: m.name }))
@@ -212,8 +231,8 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
               </template>
             {{ m.settings?.length ? t('modules.settings') : t('modules.noSettings') }}
           </n-tooltip>
-          <!-- A module provided by a driver keeps the button, disabled: it can
-               only be uninstalled together with its driver. -->
+          <!-- A module its driver cannot remove keeps the button, disabled: it
+               can only be uninstalled together with its driver. -->
           <n-tooltip>
             <template #trigger>
               <span class="uninstall">
@@ -221,14 +240,14 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
                   quaternary
                   type="error"
                   :aria-label="t('modules.uninstall')"
-                  :disabled="reloading || !!m.driver"
-                  @click="uninstall(m, t('modules.uninstallConfirm', { name: m.name }))"
+                  :disabled="reloading || (!!m.driver && !m.removable)"
+                  @click="uninstall(m, t('modules.uninstallConfirm', { name: m.name }), !!m.driver)"
                 >
                   <template #icon><n-icon><delete24-regular /></n-icon></template>
                 </n-button>
               </span>
               </template>
-            {{ m.driver ? t('modules.uninstallViaDriver', { name: driverName(m.driver) }) : t('modules.uninstall') }}
+            {{ m.driver && !m.removable ? t('modules.uninstallViaDriver', { name: driverName(m.driver) }) : t('modules.uninstall') }}
           </n-tooltip>
         </div>
 
@@ -299,6 +318,23 @@ function status(m: router.Registered): { text: string; type: 'success' | 'warnin
               <n-text v-if="d.description" depth="3" class="desc" :class="{ clamp: !expanded.has(d.id) }">{{ d.description }}</n-text>
             </div>
           </div>
+          <!-- A driver that cannot take modules keeps the button, disabled,
+               so the controls of all cards line up. -->
+          <n-tooltip>
+            <template #trigger>
+              <span class="uninstall">
+                <n-button
+                  quaternary
+                  :aria-label="t('modules.installIntoDriver')"
+                  :disabled="reloading || !d.installable"
+                  @click="installInto(d)"
+                >
+                  <template #icon><n-icon><add24-regular /></n-icon></template>
+                </n-button>
+              </span>
+              </template>
+            {{ d.installable ? t('modules.installIntoDriver') : t('modules.notInstallable') }}
+          </n-tooltip>
           <n-tooltip>
             <template #trigger>
               <span class="uninstall">

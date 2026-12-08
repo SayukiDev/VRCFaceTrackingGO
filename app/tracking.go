@@ -59,13 +59,30 @@ func (a *App) InstallModule() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return desc.Metadata.Name, nil
+	return desc.Identity().Metadata.Name, nil
+}
+
+// InstallDriverModule asks for a module of the kind the driver takes and
+// has the driver install it; the modules are reloaded afterwards. It
+// reports false when cancelled.
+func (a *App) InstallDriverModule(driverID string) (bool, error) {
+	path, err := a.app.Dialog.OpenFile().
+		SetTitle("Install module into driver").
+		PromptForSingleSelection()
+	// Cancelling returns an empty path together with an error.
+	if path == "" {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, a.svc.InstallDriverModule(a.ctx, driverID, path)
 }
 
 // UninstallModule removes a module or driver; deleteData also deletes its
-// stored settings.
+// stored settings. Removing a module of a driver reloads the modules.
 func (a *App) UninstallModule(id string, deleteData bool) error {
-	return a.svc.UninstallModule(id, deleteData)
+	return a.svc.UninstallModule(a.ctx, id, deleteData)
 }
 
 // UninstallAllModules removes every module and driver; deleteData also

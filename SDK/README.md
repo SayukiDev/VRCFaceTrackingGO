@@ -196,8 +196,8 @@ same file name, wire format and lifecycle; only the command line and
 `--info` differ. The host lists the driver in its own section of the
 Modules page and never loads the driver itself. Its modules appear in the
 module list like any other module (same priority list, enabled flag and
-eye / face choice), but they can only be uninstalled together with the
-driver.
+eye / face choice). They are uninstalled together with the driver, unless
+the driver lets the host [add and remove modules](#adding-and-removing-modules).
 
 | Command line | Behaviour |
 |---|---|
@@ -205,6 +205,8 @@ driver.
 | `<prog> --vfgmod=true --source=<id>` | Serve module `<id>` exactly like a module program would. |
 | `... --settings=<json>` | Added when module `<id>` declares [settings](#settings): its values. |
 | `... --driver-settings=<json>` | Added when the driver declares settings: the driver's values. |
+| `<prog> --install=<path>` | Only for a driver that is `installable`: add the module at `<path>` to the driver and exit. |
+| `<prog> --remove=<id>` | Only for a module that is `removable`: take module `<id>` out of the driver and exit. |
 | anything else | Refuse to run, including `--vfgmod=true` without a source. |
 
 ```json
@@ -226,7 +228,7 @@ driver.
   ID and passed to every module of the driver as `--driver-settings=<json>`,
   in the same form as `--settings`. A module inside a driver may declare
   settings of its own as well; the two do not share keys.
-- `modules` must not be empty. Their IDs follow the module ID rules and
+- `modules` must not be empty, except in an `installable` driver. Their IDs follow the module ID rules and
   share one namespace with every installed module and driver: a program
   that claims an ID that is already taken is skipped (or refused on
   install).
@@ -235,6 +237,39 @@ driver.
   modules of one driver therefore never share a process.
 
 The Go SDK provides `plugin.ServeDriver`, the Rust SDK `serve_driver`.
+
+### Adding and removing modules
+
+A driver whose modules are files of its own kind can let the host change
+them. It says so in `--info`:
+
+```json
+{
+  "kind": "driver",
+  "id": "PicoDriver",
+  "installable": true,
+  "metadata": { "...": "..." },
+  "modules": [
+    { "id": "PicoFace", "removable": true, "metadata": { "...": "..." }, "supported": { "eye": false, "expression": true } }
+  ]
+}
+```
+
+- `installable` on the driver: its card gets a button that asks for a file
+  and runs `<prog> --install=<path>`. The driver decides what a module file
+  is and where it keeps it.
+- `removable` on a module of the driver: the module can be uninstalled on
+  its own, which runs `<prog> --remove=<id>`.
+- Both do the work and exit: with code 0, or with another code and the
+  reason on stderr, which the user is shown. Nothing may be written to
+  stdout. The host stops the driver's running modules first (for a removal
+  only that module), gives the program one minute, then reads `--info`
+  again and reloads the modules.
+- A module whose ID another installed program already uses is removed again
+  with `--remove` if it is `removable`, and the installation fails.
+
+The Go SDK provides `plugin.ServeDriverOps` and `adapter.Removable`, the
+Rust SDK `serve_driver_with` and `Module::removable`.
 
 ## Process lifecycle
 
