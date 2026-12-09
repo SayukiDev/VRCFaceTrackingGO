@@ -114,6 +114,8 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 	s.sender.OnParametersChanged = listener.OnParametersChanged
 	s.sender.OnKeepChanged = listener.OnKeepChanged
 	s.sender.SetOutputMode(cfg.Output)
+	// Debug mode only applies while the risky settings are unlocked.
+	s.sender.SetDebug(cfg.Debug && cfg.Gremlin)
 
 	s.query = oscquery.NewService(s.root)
 	s.query.OnAvatarChanged = func(info oscquery.AvatarInfo) {
@@ -158,6 +160,10 @@ func (s *Service) Stop() {
 	// A module that finishes starting after the teardown would be left
 	// running, so let the cancelled loads and fallbacks return first.
 	s.loading.Wait()
+	if s.sender != nil {
+		// Nothing sends any more; finish the file of a running recording.
+		s.sender.StopRecording()
+	}
 	if s.router != nil {
 		s.router.Teardown()
 	}

@@ -6,14 +6,16 @@ import {
   NConfigProvider, NGlobalStyle, NLayout, NLayoutSider, NMenu, NIcon, NMessageProvider, NDialogProvider,
   type MenuOption,
 } from 'naive-ui'
-import { Home24Regular, TextBulletListLtr24Regular, Apps24Regular, Options24Regular, Settings24Regular } from '@vicons/fluent'
+import { Home24Regular, TextBulletListLtr24Regular, Apps24Regular, Options24Regular, Bug24Regular, Settings24Regular } from '@vicons/fluent'
 import { useTheme } from './composables/useTheme'
 import { useLocale } from './i18n'
+import { useDebug } from './composables/useDebug'
 import TitleBar from './components/TitleBar.vue'
 
 const { t } = useI18n()
 const { theme, themeOverrides } = useTheme()
 const { naive } = useLocale()
+const { debugEnabled } = useDebug()
 const route = useRoute()
 const collapsed = ref(false)
 
@@ -30,6 +32,8 @@ const menuOptions = computed<MenuOption[]>(() => [
   { key: 'output', label: link('/output', () => t('nav.output')), icon: renderIcon(TextBulletListLtr24Regular) },
   { key: 'modules', label: link('/modules', () => t('nav.modules')), icon: renderIcon(Apps24Regular) },
   { key: 'tracking', label: link('/tracking', () => t('nav.tracking')), icon: renderIcon(Options24Regular) },
+  // Only there while debug mode is on (Settings, risky settings).
+  ...(debugEnabled.value ? [{ key: 'debug', label: link('/debug', () => t('nav.debug')), icon: renderIcon(Bug24Regular) }] : []),
 ])
 
 const bottomOptions = computed<MenuOption[]>(() => [

@@ -6,6 +6,176 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * DebugFrame holds the live values of the rows of the DebugInfo with the
+ * same Generation.
+ */
+export class DebugFrame {
+    "enabled": boolean;
+    "generation": number;
+
+    /**
+     * Tracking holds the tracking data of the last Send, in the order of
+     * DebugInfo.Tracking; empty before the first Send.
+     */
+    "tracking": number[];
+
+    /**
+     * Values is the value each row last evaluated to; nil before the first
+     * evaluation. Vectors arrive as objects, binary payloads as a size.
+     */
+    "values": any[];
+
+    /**
+     * Sends counts the messages sent for each row.
+     */
+    "sends": number[];
+    "recording": RecordingStatus;
+
+    /** Creates a new DebugFrame instance. */
+    constructor($$source: Partial<DebugFrame> = {}) {
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("generation" in $$source)) {
+            this["generation"] = 0;
+        }
+        if (!("tracking" in $$source)) {
+            this["tracking"] = [];
+        }
+        if (!("values" in $$source)) {
+            this["values"] = [];
+        }
+        if (!("sends" in $$source)) {
+            this["sends"] = [];
+        }
+        if (!("recording" in $$source)) {
+            this["recording"] = (new RecordingStatus());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DebugFrame instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DebugFrame {
+        const $$createField2_0 = $$createType0;
+        const $$createField3_0 = $$createType1;
+        const $$createField4_0 = $$createType2;
+        const $$createField5_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tracking" in $$parsedSource) {
+            $$parsedSource["tracking"] = $$createField2_0($$parsedSource["tracking"]);
+        }
+        if ("values" in $$parsedSource) {
+            $$parsedSource["values"] = $$createField3_0($$parsedSource["values"]);
+        }
+        if ("sends" in $$parsedSource) {
+            $$parsedSource["sends"] = $$createField4_0($$parsedSource["sends"]);
+        }
+        if ("recording" in $$parsedSource) {
+            $$parsedSource["recording"] = $$createField5_0($$parsedSource["recording"]);
+        }
+        return new DebugFrame($$parsedSource as Partial<DebugFrame>);
+    }
+}
+
+/**
+ * DebugInfo is the row lists of the debug view. It only changes together
+ * with Generation.
+ */
+export class DebugInfo {
+    "enabled": boolean;
+    "generation": number;
+
+    /**
+     * Tracking names the values of the tracking data, the input every
+     * output is evaluated against.
+     */
+    "tracking": string[];
+
+    /**
+     * Parameters lists what is sent to VRChat.
+     */
+    "parameters": DebugParameter[];
+
+    /** Creates a new DebugInfo instance. */
+    constructor($$source: Partial<DebugInfo> = {}) {
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("generation" in $$source)) {
+            this["generation"] = 0;
+        }
+        if (!("tracking" in $$source)) {
+            this["tracking"] = [];
+        }
+        if (!("parameters" in $$source)) {
+            this["parameters"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DebugInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DebugInfo {
+        const $$createField2_0 = $$createType4;
+        const $$createField3_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("tracking" in $$parsedSource) {
+            $$parsedSource["tracking"] = $$createField2_0($$parsedSource["tracking"]);
+        }
+        if ("parameters" in $$parsedSource) {
+            $$parsedSource["parameters"] = $$createField3_0($$parsedSource["parameters"]);
+        }
+        return new DebugInfo($$parsedSource as Partial<DebugInfo>);
+    }
+}
+
+/**
+ * DebugParameter describes one row of the debug view.
+ */
+export class DebugParameter {
+    "name": string;
+    "address": string;
+    "deprecated": boolean;
+
+    /**
+     * Native marks VRChat's built-in tracking endpoints, which are not
+     * avatar parameters.
+     */
+    "native": boolean;
+
+    /** Creates a new DebugParameter instance. */
+    constructor($$source: Partial<DebugParameter> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("address" in $$source)) {
+            this["address"] = "";
+        }
+        if (!("deprecated" in $$source)) {
+            this["deprecated"] = false;
+        }
+        if (!("native" in $$source)) {
+            this["native"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DebugParameter instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DebugParameter {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DebugParameter($$parsedSource as Partial<DebugParameter>);
+    }
+}
+
+/**
  * ParameterStats summarises the relevant parameter set for the UI.
  */
 export class ParameterStats {
@@ -36,3 +206,66 @@ export class ParameterStats {
         return new ParameterStats($$parsedSource as Partial<ParameterStats>);
     }
 }
+
+/**
+ * RecordingStatus is the state of the running recording, or of the last
+ * one once it ended.
+ */
+export class RecordingStatus {
+    "active": boolean;
+    "path": string;
+
+    /**
+     * Frames counts the Sends that were written (unchanged ones leave no
+     * line), Dropped the ones the disk was too slow for.
+     */
+    "frames": number;
+    "dropped": number;
+    "bytes": number;
+    "seconds": number;
+    "error": string;
+
+    /** Creates a new RecordingStatus instance. */
+    constructor($$source: Partial<RecordingStatus> = {}) {
+        if (!("active" in $$source)) {
+            this["active"] = false;
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("frames" in $$source)) {
+            this["frames"] = 0;
+        }
+        if (!("dropped" in $$source)) {
+            this["dropped"] = 0;
+        }
+        if (!("bytes" in $$source)) {
+            this["bytes"] = 0;
+        }
+        if (!("seconds" in $$source)) {
+            this["seconds"] = 0;
+        }
+        if (!("error" in $$source)) {
+            this["error"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RecordingStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RecordingStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RecordingStatus($$parsedSource as Partial<RecordingStatus>);
+    }
+}
+
+// Private type creation functions
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $Create.Array($Create.Any);
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = RecordingStatus.createFrom;
+const $$createType4 = $Create.Array($Create.Any);
+const $$createType5 = DebugParameter.createFrom;
+const $$createType6 = $Create.Array($$createType5);

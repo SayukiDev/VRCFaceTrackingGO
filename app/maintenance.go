@@ -79,4 +79,11 @@ func (a *App) SetHideTrayNotice(hide bool) {
 	a.svc.Store().Update(func(s *settings.Settings) { s.HideTrayNotice = hide })
 }
 
+// GetGremlinMode reports whether the risky settings are unlocked.
+func (a *App) GetGremlinMode() bool { return a.svc.Gremlin() }
+
+// SetGremlinMode locks or unlocks the risky settings. Locking them also
+// switches debug mode and forced sending off.
+func (a *App) SetGremlinMode(on bool) { a.svc.SetGremlin(on) }
+
 func (a *App) ResetVRCFT() error { return a.svc.ScheduleReset() }

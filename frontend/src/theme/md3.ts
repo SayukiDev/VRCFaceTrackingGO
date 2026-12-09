@@ -471,6 +471,15 @@ export function themeOverrides(p: Palette): GlobalThemeOverrides {
       buttonBoxShadowHover: 'none',
       buttonBoxShadowFocus: 'none',
     },
+    // M3 segmented button: the selected segment is a secondary container.
+    Tabs: {
+      colorSegment: hex(p.surfaceContainerHigh),
+      tabColorSegment: hex(p.secondaryContainer),
+      tabTextColorSegment: hex(p.onSurfaceVariant),
+      tabTextColorHoverSegment: hex(p.onSurface),
+      tabTextColorActiveSegment: hex(p.onSecondaryContainer),
+      tabBorderRadius: '999px',
+    },
     Collapse: {
       dividerColor: hex(p.outlineVariant),
       titleTextColor: hex(p.onSurface),

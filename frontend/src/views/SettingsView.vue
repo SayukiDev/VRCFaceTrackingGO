@@ -1,9 +1,11 @@
 <script lang="ts">
 import { computed, ref } from 'vue'
+import { GetGremlinMode, SetGremlinMode } from '@go/app/app'
 
-// Module scope, so the unlock survives leaving and reopening this page. It is
-// deliberately not persisted: every app start begins locked again.
+// Module scope, so the unlock survives leaving and reopening this page; it
+// is also saved, so it survives a restart.
 const gremlin = ref(false)
+GetGremlinMode().then((v) => (gremlin.value = v))
 </script>
 
 <script setup lang="ts">
@@ -23,6 +25,7 @@ import { defaultSeed, useTheme, type ThemeMode } from '../composables/useTheme'
 import { useLocale, type LocaleMode } from '../i18n'
 import { usePlatform } from '../composables/usePlatform'
 import { useUninstallDialog } from '../composables/useUninstallDialog'
+import { useDebug } from '../composables/useDebug'
 import InfoCard from '../components/InfoCard.vue'
 
 const { t } = useI18n()
@@ -117,14 +120,33 @@ async function applyTiming() {
 const allRelevant = ref(false)
 GetAllParametersRelevant().then((v) => (allRelevant.value = v))
 
-function setGremlin(v: boolean) {
+async function setGremlin(v: boolean) {
   gremlin.value = v
-  if (!v && allRelevant.value) setAllRelevant(false)
+  try {
+    // Locking also switches debug mode and forced sending off in the backend.
+    await SetGremlinMode(v)
+    if (!v) {
+      allRelevant.value = false
+      debugEnabled.value = false
+    }
+  } catch (e) {
+    message.error(String(e))
+  }
 }
 
 function setAllRelevant(v: boolean) {
   allRelevant.value = v
   void SetAllParametersRelevant(v)
+}
+
+const { debugEnabled, setDebugEnabled } = useDebug()
+
+async function applyDebug(v: boolean) {
+  try {
+    await setDebugEnabled(v)
+  } catch (e) {
+    message.error(String(e))
+  }
 }
 
 const confirmUninstall = useUninstallDialog()
@@ -310,6 +332,11 @@ GetMetadata().then((v) => (meta.value = v))
             <div class="header">{{ t('settings.forceRelevancy') }}</div>
             <n-text depth="3">{{ t('settings.forceRelevancyDesc') }}</n-text>
             <template #aside><n-switch :value="allRelevant" :disabled="!gremlin" @update:value="setAllRelevant" /></template>
+          </info-card>
+          <info-card>
+            <div class="header">{{ t('settings.debugMode') }}</div>
+            <n-text depth="3">{{ t('settings.debugModeDesc') }}</n-text>
+            <template #aside><n-switch :value="debugEnabled" :disabled="!gremlin" @update:value="applyDebug" /></template>
           </info-card>
           <info-card>
             <div class="header">{{ t('settings.forceReInit') }}</div>

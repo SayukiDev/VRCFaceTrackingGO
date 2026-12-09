@@ -79,6 +79,13 @@ type Sender struct {
 	keep bool
 	kept *tracking.TrackingData
 
+	// debug is nil unless debugging is on.
+	debug *debugState
+	// debugGeneration numbers the row lists handed to the debug view.
+	debugGeneration int
+	// lastRecording is the most recently ended recording.
+	lastRecording *recorder
+
 	// OnParametersChanged is called after every reset with the new stats.
 	OnParametersChanged func(ParameterStats)
 	// OnKeepChanged is called whenever keeping is switched on or off.
@@ -146,12 +153,16 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 
 	var messages []params.Message
 	s.mu.Lock()
+	dbg := s.debug
 	if s.keep {
 		if s.kept == nil {
 			kept := *d
 			s.kept = &kept
 		}
 		d = s.kept
+	}
+	if dbg != nil {
+		dbg.data, dbg.hasData = *d, true
 	}
 	if mode.parameters() {
 		for i, out := range s.outputs {
@@ -163,11 +174,17 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 			if !ok {
 				continue
 			}
+			if dbg != nil {
+				dbg.values[i] = msg.Value
+			}
 			if s.last[i] != nil && valueEqual(s.last[i], msg.Value) {
 				continue
 			}
 			s.last[i] = msg.Value
 			messages = append(messages, msg)
+			if dbg != nil {
+				dbg.sends[i]++
+			}
 		}
 	}
 	// Only feed native tracking while a module is tracking, so an idle VRCFT
@@ -191,6 +208,9 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 			delete(s.lastNative, params.NativeEyesClosedAddress)
 		}
 	}
+	if dbg != nil && dbg.rec != nil {
+		s.recordLocked(d, messages)
+	}
 	s.mu.Unlock()
 
 	if err := s.transport.Send(messages); err != nil {
@@ -201,10 +221,19 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 // appendNative appends a native endpoint message when value differs from
 // the one last sent there. Callers hold s.mu.
 func (s *Sender) appendNative(messages []params.Message, address string, value any) []params.Message {
+	row := -1
+	if s.debug != nil {
+		if row = s.debug.nativeIndex(address); row >= 0 {
+			s.debug.values[row] = value
+		}
+	}
 	if prev, ok := s.lastNative[address]; ok && valueEqual(prev, value) {
 		return messages
 	}
 	s.lastNative[address] = value
+	if row >= 0 {
+		s.debug.sends[row]++
+	}
 	return append(messages, params.Message{Address: address, Value: value})
 }
 
@@ -266,6 +295,13 @@ func (s *Sender) resetLocked() {
 	// A freshly loaded avatar gets every value once.
 	s.last = make([]any, len(s.outputs))
 	clear(s.lastNative)
+	if s.debug != nil {
+		s.debugGeneration++
+		s.debug.reset(s.debugGeneration, len(s.outputs))
+		if s.debug.rec != nil {
+			s.debug.rec.parameters(s.debugParametersLocked())
+		}
+	}
 
 	stats := ParameterStats{Count: len(s.outputs)}
 	var deprecated []string

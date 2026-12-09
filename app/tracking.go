@@ -1,8 +1,11 @@
 package app
 
 import (
+	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/metadata"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/osc"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/oscquery"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/router"
@@ -149,3 +152,34 @@ func (a *App) SetModuleTiming(t settings.Timing) error { return a.svc.SetTiming(
 func (a *App) GetOutputMode() string { return string(a.svc.OutputMode()) }
 
 func (a *App) SetOutputMode(m string) error { return a.svc.SetOutputMode(sender.OutputMode(m)) }
+
+func (a *App) GetDebugEnabled() bool { return a.svc.Debug() }
+
+// SetDebugEnabled switches the debug page and its bookkeeping on or off.
+func (a *App) SetDebugEnabled(on bool) { a.svc.SetDebug(on) }
+
+func (a *App) GetDebugInfo() sender.DebugInfo { return a.svc.DebugInfo() }
+
+func (a *App) GetDebugFrame() sender.DebugFrame { return a.svc.DebugFrame() }
+
+// StartDebugRecording asks for a destination and starts recording there. It
+// returns the chosen file name, or "" when cancelled.
+func (a *App) StartDebugRecording() (string, error) {
+	path, err := a.app.Dialog.SaveFile().
+		SetFilename(metadata.Info.Name+"-recording-"+time.Now().Format("2006-01-02-15-04-05")+".jsonl").
+		AddFilter("JSON Lines", "*.jsonl").
+		PromptForSingleSelection()
+	// Cancelling returns an empty path together with an error.
+	if path == "" {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := a.svc.StartRecording(path); err != nil {
+		return "", err
+	}
+	return filepath.Base(path), nil
+}
+
+func (a *App) StopDebugRecording() sender.RecordingStatus { return a.svc.StopRecording() }

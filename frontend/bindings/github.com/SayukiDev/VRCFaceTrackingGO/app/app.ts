@@ -68,10 +68,33 @@ export function GetAvatar(): $CancellablePromise<oscquery$0.AvatarInfo> {
     });
 }
 
-export function GetDriverCatalog(): $CancellablePromise<service$0.Driver[]> {
-    return $Call.ByID(4267839869).then(($result: any) => {
+export function GetDebugEnabled(): $CancellablePromise<boolean> {
+    return $Call.ByID(1113472900);
+}
+
+export function GetDebugFrame(): $CancellablePromise<sender$0.DebugFrame> {
+    return $Call.ByID(3927816260).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+export function GetDebugInfo(): $CancellablePromise<sender$0.DebugInfo> {
+    return $Call.ByID(3559059371).then(($result: any) => {
         return $$createType2($result);
     });
+}
+
+export function GetDriverCatalog(): $CancellablePromise<service$0.Driver[]> {
+    return $Call.ByID(4267839869).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
+ * GetGremlinMode reports whether the risky settings are unlocked.
+ */
+export function GetGremlinMode(): $CancellablePromise<boolean> {
+    return $Call.ByID(645177873);
 }
 
 export function GetHideTrayNotice(): $CancellablePromise<boolean> {
@@ -87,19 +110,19 @@ export function GetLocale(): $CancellablePromise<string> {
 
 export function GetLogs(): $CancellablePromise<logging$0.Line[]> {
     return $Call.ByID(2762259787).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType6($result);
     });
 }
 
 export function GetMetadata(): $CancellablePromise<metadata$0.Metadata> {
     return $Call.ByID(817452477).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
     });
 }
 
 export function GetModuleCatalog(): $CancellablePromise<router$0.Registered[]> {
     return $Call.ByID(1171690815).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType9($result);
     });
 }
 
@@ -112,25 +135,25 @@ export function GetModuleConfigDirty(): $CancellablePromise<boolean> {
  */
 export function GetModuleSettings(id: string): $CancellablePromise<{ [_ in string]?: any }> {
     return $Call.ByID(2682875405, id).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
 }
 
 export function GetModuleTiming(): $CancellablePromise<settings$0.Timing> {
     return $Call.ByID(123002890).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType11($result);
     });
 }
 
 export function GetModules(): $CancellablePromise<router$0.ModuleInfo[]> {
     return $Call.ByID(2237556809).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType13($result);
     });
 }
 
 export function GetMutations(): $CancellablePromise<mixer$0.StageState[]> {
     return $Call.ByID(2546389204).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType15($result);
     });
 }
 
@@ -147,13 +170,13 @@ export function GetOscMode(): $CancellablePromise<string> {
 
 export function GetOscStatus(): $CancellablePromise<service$0.OscStatus> {
     return $Call.ByID(2759346853).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType16($result);
     });
 }
 
 export function GetOscTarget(): $CancellablePromise<osc$0.Target> {
     return $Call.ByID(726227894).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType17($result);
     });
 }
 
@@ -167,7 +190,7 @@ export function GetOutputMode(): $CancellablePromise<string> {
 
 export function GetParameterStats(): $CancellablePromise<sender$0.ParameterStats> {
     return $Call.ByID(2699303386).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType18($result);
     });
 }
 
@@ -188,7 +211,7 @@ export function GetTheme(): $CancellablePromise<string> {
 
 export function GetTrackingAssignment(): $CancellablePromise<router$0.Assignment> {
     return $Call.ByID(1630669780).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType19($result);
     });
 }
 
@@ -245,6 +268,21 @@ export function SetAllParametersRelevant(v: boolean): $CancellablePromise<void> 
     return $Call.ByID(3688800286, v);
 }
 
+/**
+ * SetDebugEnabled switches the debug page and its bookkeeping on or off.
+ */
+export function SetDebugEnabled(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3453987240, on);
+}
+
+/**
+ * SetGremlinMode locks or unlocks the risky settings. Locking them also
+ * switches debug mode and forced sending off.
+ */
+export function SetGremlinMode(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3911653229, on);
+}
+
 export function SetHideTrayNotice(hide: boolean): $CancellablePromise<void> {
     return $Call.ByID(2549756912, hide);
 }
@@ -271,7 +309,7 @@ export function SetModuleOrder(order: string[]): $CancellablePromise<void> {
  */
 export function SetModuleSettings(id: string, values: { [_ in string]?: any }): $CancellablePromise<{ [_ in string]?: any }> {
     return $Call.ByID(2262821313, id, values).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
 }
 
@@ -353,6 +391,20 @@ export function SetUseSystemAccent(use: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * StartDebugRecording asks for a destination and starts recording there. It
+ * returns the chosen file name, or "" when cancelled.
+ */
+export function StartDebugRecording(): $CancellablePromise<string> {
+    return $Call.ByID(2751057426);
+}
+
+export function StopDebugRecording(): $CancellablePromise<sender$0.RecordingStatus> {
+    return $Call.ByID(1654471614).then(($result: any) => {
+        return $$createType20($result);
+    });
+}
+
+/**
  * UninstallAllModules removes every module and driver; deleteData also
  * deletes all stored module settings.
  */
@@ -370,20 +422,23 @@ export function UninstallModule(id: string, deleteData: boolean): $CancellablePr
 
 // Private type creation functions
 const $$createType0 = oscquery$0.AvatarInfo.createFrom;
-const $$createType1 = service$0.Driver.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = logging$0.Line.createFrom;
+const $$createType1 = sender$0.DebugFrame.createFrom;
+const $$createType2 = sender$0.DebugInfo.createFrom;
+const $$createType3 = service$0.Driver.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = metadata$0.Metadata.createFrom;
-const $$createType6 = router$0.Registered.createFrom;
-const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = $Create.Map($Create.Any, $Create.Any);
-const $$createType9 = settings$0.Timing.createFrom;
-const $$createType10 = router$0.ModuleInfo.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = mixer$0.StageState.createFrom;
+const $$createType5 = logging$0.Line.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = metadata$0.Metadata.createFrom;
+const $$createType8 = router$0.Registered.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = $Create.Map($Create.Any, $Create.Any);
+const $$createType11 = settings$0.Timing.createFrom;
+const $$createType12 = router$0.ModuleInfo.createFrom;
 const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = service$0.OscStatus.createFrom;
-const $$createType15 = osc$0.Target.createFrom;
-const $$createType16 = sender$0.ParameterStats.createFrom;
-const $$createType17 = router$0.Assignment.createFrom;
+const $$createType14 = mixer$0.StageState.createFrom;
+const $$createType15 = $Create.Array($$createType14);
+const $$createType16 = service$0.OscStatus.createFrom;
+const $$createType17 = osc$0.Target.createFrom;
+const $$createType18 = sender$0.ParameterStats.createFrom;
+const $$createType19 = router$0.Assignment.createFrom;
+const $$createType20 = sender$0.RecordingStatus.createFrom;

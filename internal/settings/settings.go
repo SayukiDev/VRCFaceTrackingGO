@@ -36,6 +36,10 @@ type Settings struct {
 	// (every installed module, in file name order).
 	Modules []router.Config `json:"modules"`
 	Mixer   mixer.Config    `json:"mixer"`
+	// Gremlin unlocks the risky settings in the UI.
+	Gremlin bool `json:"gremlin"`
+	// Debug switches on the debug page and the bookkeeping behind it.
+	Debug bool `json:"debug"`
 }
 
 // Default returns the settings used for anything missing from the file.
