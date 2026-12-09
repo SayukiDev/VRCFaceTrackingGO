@@ -1,8 +1,15 @@
-<script setup lang="ts">
+<script lang="ts">
 import { computed, ref } from 'vue'
+
+// Module scope, so the unlock survives leaving and reopening this page. It is
+// deliberately not persisted: every app start begins locked again.
+const gremlin = ref(false)
+</script>
+
+<script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import {
-  NButton, NColorPicker, NCollapse, NCollapseItem, NInput, NInputNumber, NSelect, NSpace, NSwitch, NText, useMessage,
+  NButton, NColorPicker, NCollapse, NCollapseItem, NIcon, NInput, NInputNumber, NSelect, NSpace, NSwitch, NText, useMessage,
 } from 'naive-ui'
 import { Checkmark20Regular, ArrowRouting24Regular, ArrowRepeatAll24Regular, Color24Regular, PaintBrush24Regular, LocalLanguage24Regular, PlugConnected24Regular, Send24Regular, Timer24Regular, Warning24Regular, Info24Regular } from '@vicons/fluent'
 import {
@@ -107,7 +114,6 @@ async function applyTiming() {
   }
 }
 
-const gremlin = ref(false)
 const allRelevant = ref(false)
 GetAllParametersRelevant().then((v) => (allRelevant.value = v))
 
