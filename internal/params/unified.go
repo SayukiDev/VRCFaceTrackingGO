@@ -126,7 +126,9 @@ func combinedShapes(status StatusProvider) []Parameter {
 		return s == adapter.Active, s != adapter.Uninitialized
 	}
 
-	return []Parameter{
+	// The parameters that follow eye tracking; the rest follows expression
+	// tracking.
+	eye := []Parameter{
 		// Eye gaze
 		NewEParamVector2("v2/Eye", func(d *tracking.TrackingData) tracking.Vector2 { return d.Eye.Combined().Gaze }, 0.5),
 		NewEParamVector2("v2/EyeLeft", func(d *tracking.TrackingData) tracking.Vector2 { return d.Eye.Left.Gaze }, 0.5),
@@ -164,9 +166,6 @@ func combinedShapes(status StatusProvider) []Parameter {
 		v2("EyeClosedRight", func(d *tracking.TrackingData) float32 { return 1 - d.Eye.Right.Openness }),
 		v2("EyeClosed", func(d *tracking.TrackingData) float32 { return 1 - (d.Eye.Left.Openness+d.Eye.Right.Openness)/2 }),
 
-		// Widen
-		v2("EyeWide", maxOf(tracking.EyeWideLeft, tracking.EyeWideRight)),
-
 		// Eyelids combined
 		v2("EyeLidLeft", func(d *tracking.TrackingData) float32 {
 			return d.Eye.Left.Openness*.75 + d.Shapes[tracking.EyeWideLeft].Weight*.25
@@ -178,6 +177,14 @@ func combinedShapes(status StatusProvider) []Parameter {
 			return ((d.Eye.Left.Openness+d.Eye.Right.Openness)/2)*.75 +
 				((d.Shapes[tracking.EyeWideRight].Weight+d.Shapes[tracking.EyeWideLeft].Weight)/2)*.25
 		}),
+	}
+	for i, p := range eye {
+		eye[i] = withKind(p, KindEye)
+	}
+
+	return append(eye,
+		// Widen
+		v2("EyeWide", maxOf(tracking.EyeWideLeft, tracking.EyeWideRight)),
 
 		// Squint
 		v2("EyeSquint", maxOf(tracking.EyeSquintLeft, tracking.EyeSquintRight)),
@@ -307,10 +314,10 @@ func combinedShapes(status StatusProvider) []Parameter {
 		v2("TongueArchY", diff(tracking.TongueCurlUp, tracking.TongueBendDown)),
 		v2("TongueShape", diff(tracking.TongueFlat, tracking.TongueSquish)),
 
-		NewConditionalBool("EyeTrackingActive", eyeStatusActive),
-		NewConditionalBool("ExpressionTrackingActive", expressionStatusActive),
-		NewConditionalBool("LipTrackingActive", expressionStatusActive),
-	}
+		withKind(NewConditionalBool("EyeTrackingActive", eyeStatusActive), KindStatus),
+		withKind(NewConditionalBool("ExpressionTrackingActive", expressionStatusActive), KindStatus),
+		withKind(NewConditionalBool("LipTrackingActive", expressionStatusActive), KindStatus),
+	)
 }
 
 func headParameters() []Parameter {

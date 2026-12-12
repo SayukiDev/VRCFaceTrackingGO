@@ -3,6 +3,7 @@ package sender
 import (
 	"net"
 	"testing"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -130,5 +131,63 @@ func TestSendSkipsUnchangedNative(t *testing.T) {
 	status.eye = adapter.Active
 	if n := sendCount(s, dispatched, d); n != 2 {
 		t.Fatalf("eye recovery sent %d messages, want 2", n)
+	}
+}
+
+func TestSendResendsUnchangedValues(t *testing.T) {
+	defs := []params.Definition{
+		{Address: "/avatar/parameters/v2/JawOpen", Name: "v2/JawOpen", Type: params.TypeFloat},
+		{Address: "/avatar/parameters/v2/EyeLeftX", Name: "v2/EyeLeftX", Type: params.TypeFloat},
+		{Address: "/avatar/parameters/v2/EyeLidLeft", Name: "v2/EyeLidLeft", Type: params.TypeFloat},
+		{Address: "/avatar/parameters/EyeTrackingActive", Name: "EyeTrackingActive", Type: params.TypeBool},
+	}
+	// The messages a resend is made of: the tracking state, the two eye
+	// parameters, JawOpen.
+	const state, eyes, face = 1, 2, 1
+	tests := []struct {
+		name            string
+		mode            OutputMode
+		eye, expression adapter.State
+		want            int
+	}{
+		{"both", OutputParameters, adapter.Active, adapter.Active, state + eyes + face},
+		{"eye only", OutputParameters, adapter.Active, adapter.Idle, state + eyes},
+		{"expression only", OutputParameters, adapter.Idle, adapter.Active, state + face},
+		{"nothing", OutputParameters, adapter.Idle, adapter.Uninitialized, state},
+		// Native: the face payload, gaze and eyelids.
+		{"native both", OutputNative, adapter.Active, adapter.Active, 3},
+		{"native eye only", OutputNative, adapter.Active, adapter.Idle, 3},
+		{"native expression only", OutputNative, adapter.Idle, adapter.Active, 1},
+		{"native nothing", OutputNative, adapter.Idle, adapter.Idle, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, dispatched := newTestSender(t, &fakeStatus{eye: tt.eye, expr: tt.expression})
+			now := time.Now()
+			s.now = func() time.Time { return now }
+			s.SetOutputMode(tt.mode)
+			s.SetDefinitions(defs)
+
+			d := tracking.NewTrackingData()
+			sendCount(s, dispatched, d)
+			now = now.Add(DefaultResendInterval / 2)
+			if n := sendCount(s, dispatched, d); n != 0 {
+				t.Fatalf("unchanged data re-sent %d messages too early", n)
+			}
+			now = now.Add(DefaultResendInterval)
+			if n := sendCount(s, dispatched, d); n != tt.want {
+				t.Fatalf("resend sent %d messages, want %d", n, tt.want)
+			}
+			if n := sendCount(s, dispatched, d); n != 0 {
+				t.Fatalf("unchanged data re-sent %d messages after the resend", n)
+			}
+
+			// Switched off, unchanged values are never sent again.
+			s.SetResendInterval(0)
+			now = now.Add(time.Minute)
+			if n := sendCount(s, dispatched, d); n != 0 {
+				t.Fatalf("switched off resend sent %d messages", n)
+			}
+		})
 	}
 }

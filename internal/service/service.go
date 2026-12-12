@@ -105,7 +105,6 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 	if cfg.Modules != nil {
 		s.router.SetConfig(cfg.Modules)
 	}
-	s.applyTiming(cfg.Timing)
 
 	s.transport = osc.NewSender(s.root)
 	s.transport.OnDispatched = func(n int) { s.messagesOut.Add(int64(n)) }
@@ -114,6 +113,8 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 	s.sender.OnParametersChanged = listener.OnParametersChanged
 	s.sender.OnKeepChanged = listener.OnKeepChanged
 	s.sender.SetOutputMode(cfg.Output)
+	// Needs the modules, the router and the sender.
+	s.applyTiming(cfg.Timing)
 	// Debug mode only applies while the risky settings are unlocked.
 	s.sender.SetDebug(cfg.Debug && cfg.Gremlin)
 

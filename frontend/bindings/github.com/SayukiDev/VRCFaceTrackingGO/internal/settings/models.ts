@@ -32,6 +32,14 @@ export class Timing {
     "fallbackEnabled": boolean;
     "fallbackTimeoutSec": number;
 
+    /**
+     * ResendEnabled sends every value again each ResendIntervalMs while it
+     * does not change, so that VRChat does not time out and go back to its
+     * own blinking and eye movement.
+     */
+    "resendEnabled": boolean;
+    "resendIntervalMs": number;
+
     /** Creates a new Timing instance. */
     constructor($$source: Partial<Timing> = {}) {
         if (!("updateIntervalMs" in $$source)) {
@@ -48,6 +56,12 @@ export class Timing {
         }
         if (!("fallbackTimeoutSec" in $$source)) {
             this["fallbackTimeoutSec"] = 0;
+        }
+        if (!("resendEnabled" in $$source)) {
+            this["resendEnabled"] = false;
+        }
+        if (!("resendIntervalMs" in $$source)) {
+            this["resendIntervalMs"] = 0;
         }
 
         Object.assign(this, $$source);

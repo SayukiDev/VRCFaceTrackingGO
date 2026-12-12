@@ -75,6 +75,50 @@ type Parameter interface {
 	Names() []string
 }
 
+// Kind says which tracking an output follows.
+type Kind int
+
+const (
+	// KindExpression outputs follow expression tracking (shapes and head).
+	KindExpression Kind = iota
+	// KindEye outputs follow eye tracking.
+	KindEye
+	// KindStatus outputs report the tracking state itself.
+	KindStatus
+)
+
+// KindOf returns the kind of o; outputs are KindExpression unless their
+// parameter was marked otherwise.
+func KindOf(o Output) Kind {
+	if k, ok := o.(interface{ Kind() Kind }); ok {
+		return k.Kind()
+	}
+	return KindExpression
+}
+
+// withKind marks every output of p as kind.
+func withKind(p Parameter, kind Kind) Parameter { return kinded{p, kind} }
+
+type kinded struct {
+	Parameter
+	kind Kind
+}
+
+func (k kinded) Reset(defs []Definition, forceRelevant bool) []Output {
+	outputs := k.Parameter.Reset(defs, forceRelevant)
+	for i, o := range outputs {
+		outputs[i] = kindedOutput{o, k.kind}
+	}
+	return outputs
+}
+
+type kindedOutput struct {
+	Output
+	kind Kind
+}
+
+func (o kindedOutput) Kind() Kind { return o.kind }
+
 // ResetAll resets every parameter and returns the flattened list of relevant
 // outputs.
 func ResetAll(all []Parameter, defs []Definition, forceRelevant bool) []Output {

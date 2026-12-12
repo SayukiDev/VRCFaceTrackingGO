@@ -100,11 +100,16 @@ async function applyTarget() {
   }
 }
 
-const timing = ref<settings.Timing>(new settings.Timing({ updateIntervalMs: 10, initTimeoutSec: 15, sendIntervalMs: 10, fallbackEnabled: false, fallbackTimeoutSec: 10 }))
+const timing = ref<settings.Timing>(new settings.Timing({ updateIntervalMs: 10, initTimeoutSec: 15, sendIntervalMs: 10, fallbackEnabled: false, fallbackTimeoutSec: 10, resendEnabled: true, resendIntervalMs: 500 }))
 GetModuleTiming().then((v) => (timing.value = v))
 
 function setFallbackEnabled(v: boolean) {
   timing.value.fallbackEnabled = v
+  void applyTiming()
+}
+
+function setResendEnabled(v: boolean) {
+  timing.value.resendEnabled = v
   void applyTiming()
 }
 
@@ -309,6 +314,22 @@ GetMetadata().then((v) => (meta.value = v))
             <template #suffix>ms</template>
           </n-input-number>
         </div>
+      </template>
+    </info-card>
+
+    <info-card :icon="ArrowRepeatAll24Regular">
+      <div class="header">{{ t('settings.resend') }}</div>
+      <n-text depth="3">{{ t('settings.resendDesc') }}</n-text>
+      <template #aside>
+        <n-space align="end">
+          <div>
+            <div class="field-label">{{ t('settings.resendInterval') }}</div>
+            <n-input-number v-model:value="timing.resendIntervalMs" :min="50" :max="5000" :step="50" :show-button="true" :disabled="!timing.resendEnabled" style="width: 140px" @blur="applyTiming">
+              <template #suffix>ms</template>
+            </n-input-number>
+          </div>
+          <n-switch :value="timing.resendEnabled" style="margin-bottom: 6px" @update:value="setResendEnabled" />
+        </n-space>
       </template>
     </info-card>
 

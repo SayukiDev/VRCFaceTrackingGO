@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -19,6 +20,9 @@ import (
 )
 
 const nativeEyePrefix = "/tracking/eye/"
+
+// DefaultResendInterval is the default of SetResendInterval.
+const DefaultResendInterval = 500 * time.Millisecond
 
 // OutputMode selects how tracking data is sent to VRChat.
 type OutputMode string
@@ -59,6 +63,8 @@ type Sender struct {
 
 	all        []params.Parameter
 	outputMode atomic.Value // OutputMode
+	// resendInterval is stored as nanoseconds; 0 switches resending off.
+	resendInterval atomic.Int64
 
 	mu          sync.Mutex
 	defs        []params.Definition
@@ -73,6 +79,11 @@ type Sender struct {
 	last []any
 	// lastNative holds the last value sent to each native endpoint.
 	lastNative map[string]any
+	// resentAt is when the unchanged values were last sent again, see
+	// SetResendInterval.
+	resentAt time.Time
+	// now is time.Now; tests replace it.
+	now func() time.Time
 
 	// keep freezes the output: while it is set, Send sends kept, the data
 	// of the first Send after keep was switched on, instead of its argument.
@@ -124,9 +135,27 @@ func New(logger *zap.Logger, status params.StatusProvider, transport *osc.Sender
 		transport:  transport,
 		all:        params.AllParameters(status),
 		lastNative: map[string]any{},
+		now:        time.Now,
 	}
 	s.SetOutputMode(OutputParameters)
+	s.SetResendInterval(DefaultResendInterval)
 	return s
+}
+
+// ResendInterval returns how often unchanged values are sent again. 0
+// means never.
+func (s *Sender) ResendInterval() time.Duration {
+	return time.Duration(s.resendInterval.Load())
+}
+
+// SetResendInterval changes how often every value is sent again while it
+// does not change; 0 or less switches that off. VRChat falls back to its
+// own blinking and eye movement when its tracking inputs stay silent for a
+// while, which would undo e.g. eyes that are held closed. Only the values
+// of a kind that is tracking are sent again, so VRChat does take over once
+// eye or expression tracking is switched off.
+func (s *Sender) SetResendInterval(d time.Duration) {
+	s.resendInterval.Store(int64(max(d, 0)))
 }
 
 // OutputMode returns where tracking data is sent.
@@ -147,7 +176,7 @@ func (s *Sender) SetOutputMode(m OutputMode) {
 }
 
 // Send evaluates every relevant output against d and sends the changed
-// values.
+// values, and every ResendInterval the unchanged ones too.
 func (s *Sender) Send(d *tracking.TrackingData) {
 	mode := s.OutputMode()
 
@@ -164,6 +193,18 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 	if dbg != nil {
 		dbg.data, dbg.hasData = *d, true
 	}
+	eye := s.status.EyeStatus() == adapter.Active
+	expression := s.status.ExpressionStatus() == adapter.Active
+	// resend is set when the unchanged values are due again.
+	resend := false
+	if every := s.ResendInterval(); every > 0 {
+		if now := s.now(); now.Sub(s.resentAt) >= every {
+			s.resentAt = now
+			resend = true
+			// The native block below only sends what is tracking.
+			clear(s.lastNative)
+		}
+	}
 	if mode.parameters() {
 		for i, out := range s.outputs {
 			// Native mode sends the eye endpoints itself below.
@@ -177,7 +218,8 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 			if dbg != nil {
 				dbg.values[i] = msg.Value
 			}
-			if s.last[i] != nil && valueEqual(s.last[i], msg.Value) {
+			if s.last[i] != nil && valueEqual(s.last[i], msg.Value) &&
+				!(resend && tracked(out, eye, expression)) {
 				continue
 			}
 			s.last[i] = msg.Value
@@ -191,8 +233,7 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 	// does not override VRChat's own sources (e.g. Selfie Expression) with
 	// zeros.
 	if mode.native() {
-		eye := s.status.EyeStatus() == adapter.Active
-		if eye || s.status.ExpressionStatus() == adapter.Active {
+		if eye || expression {
 			messages = s.appendNative(messages, vrchat.FaceAddress, vrchat.EncodeFace(d))
 		} else {
 			delete(s.lastNative, vrchat.FaceAddress)
@@ -216,6 +257,18 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 	if err := s.transport.Send(messages); err != nil {
 		s.logger.Warn("Failed to send OSC bundle", zap.Error(err))
 	}
+}
+
+// tracked reports whether the tracking out follows is on. The tracking
+// state itself always counts.
+func tracked(out params.Output, eye, expression bool) bool {
+	switch params.KindOf(out) {
+	case params.KindEye:
+		return eye
+	case params.KindExpression:
+		return expression
+	}
+	return true
 }
 
 // appendNative appends a native endpoint message when value differs from

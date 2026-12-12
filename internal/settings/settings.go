@@ -77,6 +77,8 @@ const (
 	maxSendIntervalMs   = 1000
 	minFallbackTimeout  = 1
 	maxFallbackTimeout  = 300
+	minResendIntervalMs = 50
+	maxResendIntervalMs = 5000
 )
 
 // Timing holds the user adjustable scheduling values.
@@ -92,6 +94,11 @@ type Timing struct {
 	// list. Manually assigned modules are left alone.
 	FallbackEnabled    bool `json:"fallbackEnabled"`
 	FallbackTimeoutSec int  `json:"fallbackTimeoutSec"`
+	// ResendEnabled sends every value again each ResendIntervalMs while it
+	// does not change, so that VRChat does not time out and go back to its
+	// own blinking and eye movement.
+	ResendEnabled    bool `json:"resendEnabled"`
+	ResendIntervalMs int  `json:"resendIntervalMs"`
 }
 
 // DefaultTiming mirrors the module manager and router defaults.
@@ -102,6 +109,9 @@ func DefaultTiming() Timing {
 		SendIntervalMs:   int(router.DefaultSendInterval / time.Millisecond),
 
 		FallbackTimeoutSec: int(router.DefaultFallbackTimeout / time.Second),
+
+		ResendEnabled:    true,
+		ResendIntervalMs: int(sender.DefaultResendInterval / time.Millisecond),
 	}
 }
 
@@ -118,6 +128,9 @@ func (t Timing) Validate() error {
 	}
 	if t.FallbackTimeoutSec < minFallbackTimeout || t.FallbackTimeoutSec > maxFallbackTimeout {
 		return fmt.Errorf("fallback timeout must be between %d and %d s", minFallbackTimeout, maxFallbackTimeout)
+	}
+	if t.ResendIntervalMs < minResendIntervalMs || t.ResendIntervalMs > maxResendIntervalMs {
+		return fmt.Errorf("resend interval must be between %d and %d ms", minResendIntervalMs, maxResendIntervalMs)
 	}
 	return nil
 }
@@ -138,6 +151,14 @@ func (t Timing) FallbackTimeout() time.Duration {
 		return 0
 	}
 	return time.Duration(t.FallbackTimeoutSec) * time.Second
+}
+
+// ResendInterval is 0 while resending is switched off.
+func (t Timing) ResendInterval() time.Duration {
+	if !t.ResendEnabled {
+		return 0
+	}
+	return time.Duration(t.ResendIntervalMs) * time.Millisecond
 }
 
 // sanitize replaces every invalid section with its default and returns
