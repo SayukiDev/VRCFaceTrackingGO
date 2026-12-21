@@ -6,11 +6,25 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
- * AvatarInfo describes the currently loaded avatar.
+ * AvatarInfo describes the currently loaded avatar. Name and ID are empty
+ * until they are known; the zero value stands for no avatar resolved yet.
  */
 export class AvatarInfo {
     "name": string;
     "id": string;
+
+    /**
+     * FullFaceTracking reports whether the avatar takes VRChat's native
+     * face tracking input: Face Tracking with "Use All Tracking Keys" in
+     * its descriptor.
+     */
+    "fullFaceTracking": boolean;
+
+    /**
+     * FullFaceTrackingDetected is unset while VRChat did not report
+     * FullFaceTracking; builds without native face tracking never do.
+     */
+    "fullFaceTrackingDetected": boolean;
 
     /** Creates a new AvatarInfo instance. */
     constructor($$source: Partial<AvatarInfo> = {}) {
@@ -19,6 +33,12 @@ export class AvatarInfo {
         }
         if (!("id" in $$source)) {
             this["id"] = "";
+        }
+        if (!("fullFaceTracking" in $$source)) {
+            this["fullFaceTracking"] = false;
+        }
+        if (!("fullFaceTrackingDetected" in $$source)) {
+            this["fullFaceTrackingDetected"] = false;
         }
 
         Object.assign(this, $$source);

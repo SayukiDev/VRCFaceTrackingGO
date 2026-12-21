@@ -55,12 +55,12 @@ const localeOptions = computed(() => [
   { label: t('settings.languageSystem'), value: 'system' },
 ])
 
-const outputMode = ref('parameters')
+const outputMode = ref('auto')
 GetOutputMode().then((v) => (outputMode.value = v))
 const outputOptions = computed(() => [
   { label: t('settings.outputParameters'), value: 'parameters' },
   { label: t('settings.outputNative'), value: 'native' },
-  { label: t('settings.outputBoth'), value: 'both' },
+  { label: t('settings.outputAuto'), value: 'auto' },
 ])
 
 async function applyOutputMode(v: string) {

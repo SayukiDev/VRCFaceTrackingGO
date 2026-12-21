@@ -10,6 +10,9 @@ import { Create as $Create } from "@wailsio/runtime";
 import * as osc$0 from "../osc/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as sender$0 from "../sender/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as adapter$0 from "../../pkg/module/adapter/models.js";
 
 /**
@@ -126,6 +129,11 @@ export class OscStatus {
     "messagesOut": number;
     "allRelevant": boolean;
 
+    /**
+     * Output is where the tracking data goes.
+     */
+    "output": sender$0.OutputStatus;
+
     /** Creates a new OscStatus instance. */
     constructor($$source: Partial<OscStatus> = {}) {
         if (!("mode" in $$source)) {
@@ -152,6 +160,9 @@ export class OscStatus {
         if (!("allRelevant" in $$source)) {
             this["allRelevant"] = false;
         }
+        if (!("output" in $$source)) {
+            this["output"] = (new sender$0.OutputStatus());
+        }
 
         Object.assign(this, $$source);
     }
@@ -160,7 +171,11 @@ export class OscStatus {
      * Creates a new OscStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): OscStatus {
+        const $$createField8_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("output" in $$parsedSource) {
+            $$parsedSource["output"] = $$createField8_0($$parsedSource["output"]);
+        }
         return new OscStatus($$parsedSource as Partial<OscStatus>);
     }
 }
@@ -169,3 +184,4 @@ export class OscStatus {
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = adapter$0.Setting.createFrom;
 const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = sender$0.OutputStatus.createFrom;

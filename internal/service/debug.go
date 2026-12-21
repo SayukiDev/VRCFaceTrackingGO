@@ -49,6 +49,7 @@ func (s *Service) StartRecording(path string) error {
 		"os":          runtime.GOOS,
 		"arch":        runtime.GOARCH,
 		"outputMode":  s.OutputMode(),
+		"output":      s.sender.OutputStatus(),
 		"oscMode":     s.OSCMode(),
 		"allRelevant": s.sender.AllRelevant(),
 		"timing":      s.Timing(),

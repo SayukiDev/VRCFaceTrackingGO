@@ -26,12 +26,9 @@ func NewQueryParser(logger *zap.Logger) *QueryParser {
 	}
 }
 
-// unknownAvatar fills the avatar name and ID until they are known.
-const unknownAvatar = "Unknown"
-
 // Parse fetches /avatar from endpoint and builds the parameter list. The
 // avatar name comes from /avatar/name, which VRChat exposes since 2026.4.1;
-// older builds report it as unknown.
+// older builds leave it empty.
 func (p *QueryParser) Parse(endpoint *net.TCPAddr) (AvatarInfo, error) {
 	if endpoint == nil {
 		return AvatarInfo{}, errors.New("no OSCQuery endpoint")
@@ -63,16 +60,32 @@ func avatarFromNode(root *Node) (AvatarInfo, bool) {
 	if !ok {
 		return AvatarInfo{}, false
 	}
-	info := AvatarInfo{Name: unknownAvatar, ID: unknownAvatar}
-	if id := stringValue(root.Contents["change"]); id != "" {
-		info.ID = id
+	info := AvatarInfo{
+		ID: stringValue(root.Contents["change"]),
+		// The name set in the SDK (VRChat 2026.4.1 and later).
+		Name: stringValue(root.Contents["name"]),
 	}
-	// The name set in the SDK (VRChat 2026.4.1 and later).
-	if name := stringValue(root.Contents["name"]); name != "" {
-		info.Name = name
-	}
+	info.FullFaceTracking, info.FullFaceTrackingDetected = boolValue(root.Contents[fullFaceTrackingNode])
 	info.Parameters = collectDefinitions(parameters.Contents, nil)
 	return info, true
+}
+
+// fullFaceTrackingNode is the node under /avatar, and FullFaceTrackingAddress
+// the OSC address, VRChat reports AvatarInfo.FullFaceTracking with. VRChat
+// sends the message after /avatar/change. Builds without native face
+// tracking have neither.
+const (
+	fullFaceTrackingNode    = "avatarfullfacetracking"
+	FullFaceTrackingAddress = "/avatar/" + fullFaceTrackingNode
+)
+
+// boolValue returns the first value of n and whether it is a bool.
+func boolValue(n *Node) (value, ok bool) {
+	if n == nil || len(n.Value) == 0 {
+		return false, false
+	}
+	value, ok = n.Value[0].(bool)
+	return value, ok
 }
 
 // stringValue returns the first value of n if it is a string.

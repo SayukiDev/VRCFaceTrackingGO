@@ -6,6 +6,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/osc"
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/sender"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/settings"
 )
 
@@ -19,6 +20,8 @@ type OscStatus struct {
 	MessagesIn  int      `json:"messagesIn"`
 	MessagesOut int      `json:"messagesOut"`
 	AllRelevant bool     `json:"allRelevant"`
+	// Output is where the tracking data goes.
+	Output sender.OutputStatus `json:"output"`
 }
 
 // OscStatus returns the current status and resets the message counters.
@@ -32,6 +35,7 @@ func (s *Service) OscStatus() OscStatus {
 		MessagesIn:  int(s.messagesIn.Swap(0)),
 		MessagesOut: int(s.messagesOut.Swap(0)),
 		AllRelevant: s.sender.AllRelevant(),
+		Output:      s.sender.OutputStatus(),
 	}
 }
 

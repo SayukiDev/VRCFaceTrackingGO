@@ -51,8 +51,17 @@ func TestStoreRevertsInvalidSections(t *testing.T) {
 	writeFile(t, filepath.Join(dir, fileName), `{"output":"bogus","osc":{"inPort":0},"timing":{"sendIntervalMs":5000}}`)
 
 	got := mustOpen(t, dir).Get()
-	if want := Default(); got.OSC != want.OSC || got.Timing != want.Timing || got.Output != sender.OutputParameters {
+	if want := Default(); got.OSC != want.OSC || got.Timing != want.Timing || got.Output != want.Output {
 		t.Fatalf("invalid sections kept: %+v", got)
+	}
+}
+
+func TestStoreMigratesBothOutputToAuto(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, fileName), `{"output":"both"}`)
+
+	if got := mustOpen(t, dir).Get().Output; got != sender.OutputAuto {
+		t.Fatalf("output = %q", got)
 	}
 }
 

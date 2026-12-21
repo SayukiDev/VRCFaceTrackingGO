@@ -176,6 +176,99 @@ export class DebugParameter {
 }
 
 /**
+ * OutputMode selects how tracking data is sent to VRChat.
+ */
+export enum OutputMode {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * OutputParameters drives avatar parameters (/avatar/parameters/v2/*).
+     */
+    OutputParameters = "parameters",
+
+    /**
+     * OutputNative feeds VRChat's built-in face tracking (/tracking/face/v1).
+     */
+    OutputNative = "native",
+
+    /**
+     * OutputAuto is OutputNative while the avatar reports that it takes the
+     * native input, see SetNativeSupported, and OutputParameters otherwise.
+     */
+    OutputAuto = "auto",
+};
+
+/**
+ * OutputStatus is where the tracking data goes right now.
+ */
+export class OutputStatus {
+    /**
+     * Mode is the configured mode.
+     */
+    "mode": OutputMode;
+
+    /**
+     * Native reports whether VRChat's native inputs are fed instead of the
+     * avatar parameters: what Mode comes down to for the current avatar.
+     */
+    "native": boolean;
+
+    /**
+     * NativeSupported is what the avatar last reported, see
+     * SetNativeSupported.
+     */
+    "nativeSupported": boolean;
+
+    /**
+     * NativeDetected is unset until VRChat reported NativeSupported for the
+     * current avatar; builds without native face tracking never do.
+     */
+    "nativeDetected": boolean;
+
+    /**
+     * Eye and Face report which kinds are tracking, and so which native
+     * inputs are fed while Native is set.
+     */
+    "eye": boolean;
+    "face": boolean;
+
+    /** Creates a new OutputStatus instance. */
+    constructor($$source: Partial<OutputStatus> = {}) {
+        if (!("mode" in $$source)) {
+            this["mode"] = OutputMode.$zero;
+        }
+        if (!("native" in $$source)) {
+            this["native"] = false;
+        }
+        if (!("nativeSupported" in $$source)) {
+            this["nativeSupported"] = false;
+        }
+        if (!("nativeDetected" in $$source)) {
+            this["nativeDetected"] = false;
+        }
+        if (!("eye" in $$source)) {
+            this["eye"] = false;
+        }
+        if (!("face" in $$source)) {
+            this["face"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new OutputStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): OutputStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new OutputStatus($$parsedSource as Partial<OutputStatus>);
+    }
+}
+
+/**
  * ParameterStats summarises the relevant parameter set for the UI.
  */
 export class ParameterStats {

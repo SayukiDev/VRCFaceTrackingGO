@@ -32,6 +32,10 @@ type Service struct {
 
 	// OnAvatarChanged fires when a new avatar definition was resolved.
 	OnAvatarChanged func(AvatarInfo)
+	// OnFullFaceTracking fires when VRChat reports over OSC whether the
+	// avatar takes the native face tracking input. That also arrives in the
+	// OSC mode, which never resolves the avatar.
+	OnFullFaceTracking func(bool)
 	// OnForceRelevant fires for the /vrcft/settings/forceRelevant endpoint.
 	OnForceRelevant func(bool)
 	// OnMessageReceived fires for every incoming OSC message.
@@ -44,7 +48,6 @@ func NewService(logger *zap.Logger) *Service {
 		discovery: NewDiscovery(logger),
 		server:    NewServer(logger),
 		query:     NewQueryParser(logger),
-		avatar:    NullAvatar("Loading...", "Loading..."),
 	}
 	s.receiver = osc.NewReceiver(logger, s.handleMessage)
 	s.discovery.OnClientDiscovered = s.clientDiscovered
@@ -180,6 +183,20 @@ func (s *Service) handleMessage(msg *goosc.Message) {
 	switch msg.Address {
 	case "/avatar/change":
 		go s.resolve()
+	case FullFaceTrackingAddress:
+		if len(msg.Arguments) == 0 {
+			return
+		}
+		v, ok := msg.Arguments[0].(bool)
+		if !ok {
+			return
+		}
+		s.mu.Lock()
+		s.avatar.FullFaceTracking, s.avatar.FullFaceTrackingDetected = v, true
+		s.mu.Unlock()
+		if s.OnFullFaceTracking != nil {
+			s.OnFullFaceTracking(v)
+		}
 	case "/vrcft/settings/forceRelevant":
 		if len(msg.Arguments) > 0 {
 			if v, ok := msg.Arguments[0].(bool); ok && s.OnForceRelevant != nil {

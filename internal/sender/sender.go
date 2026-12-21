@@ -1,5 +1,5 @@
 // Package sender turns tracking data into OSC messages: it evaluates the
-// parameters relevant to the current avatar and/or encodes VRChat's native
+// parameters relevant to the current avatar or encodes VRChat's native
 // tracking inputs, then hands the result to the OSC transport.
 package sender
 
@@ -19,8 +19,6 @@ import (
 	"github.com/SayukiDev/VRCFaceTrackingGO/pkg/tracking"
 )
 
-const nativeEyePrefix = "/tracking/eye/"
-
 // DefaultResendInterval is the default of SetResendInterval.
 const DefaultResendInterval = 500 * time.Millisecond
 
@@ -32,21 +30,38 @@ const (
 	OutputParameters OutputMode = "parameters"
 	// OutputNative feeds VRChat's built-in face tracking (/tracking/face/v1).
 	OutputNative OutputMode = "native"
-	// OutputBoth sends both at once.
-	OutputBoth OutputMode = "both"
+	// OutputAuto is OutputNative while the avatar reports that it takes the
+	// native input, see SetNativeSupported, and OutputParameters otherwise.
+	OutputAuto OutputMode = "auto"
 )
 
 // Valid reports whether m is a known mode.
 func (m OutputMode) Valid() bool {
 	switch m {
-	case OutputParameters, OutputNative, OutputBoth:
+	case OutputParameters, OutputNative, OutputAuto:
 		return true
 	}
 	return false
 }
 
-func (m OutputMode) parameters() bool { return m == OutputParameters || m == OutputBoth }
-func (m OutputMode) native() bool     { return m == OutputNative || m == OutputBoth }
+// OutputStatus is where the tracking data goes right now.
+type OutputStatus struct {
+	// Mode is the configured mode.
+	Mode OutputMode `json:"mode"`
+	// Native reports whether VRChat's native inputs are fed instead of the
+	// avatar parameters: what Mode comes down to for the current avatar.
+	Native bool `json:"native"`
+	// NativeSupported is what the avatar last reported, see
+	// SetNativeSupported.
+	NativeSupported bool `json:"nativeSupported"`
+	// NativeDetected is unset until VRChat reported NativeSupported for the
+	// current avatar; builds without native face tracking never do.
+	NativeDetected bool `json:"nativeDetected"`
+	// Eye and Face report which kinds are tracking, and so which native
+	// inputs are fed while Native is set.
+	Eye  bool `json:"eye"`
+	Face bool `json:"face"`
+}
 
 // ParameterStats summarises the relevant parameter set for the UI.
 type ParameterStats struct {
@@ -66,11 +81,15 @@ type Sender struct {
 	// resendInterval is stored as nanoseconds; 0 switches resending off.
 	resendInterval atomic.Int64
 
-	mu          sync.Mutex
-	defs        []params.Definition
-	outputs     []params.Output
-	allRelevant bool
-	stats       ParameterStats
+	mu sync.Mutex
+	// nativeSupported is set while the avatar takes the native input.
+	nativeSupported bool
+	// nativeDetected is set once VRChat reported nativeSupported.
+	nativeDetected bool
+	defs           []params.Definition
+	outputs        []params.Output
+	allRelevant    bool
+	stats          ParameterStats
 
 	// last holds the value most recently sent by each output, indexed like
 	// outputs; nil means nothing was sent yet. Keying by index rather than
@@ -175,6 +194,48 @@ func (s *Sender) SetOutputMode(m OutputMode) {
 	s.mu.Unlock()
 }
 
+// SetNativeSupported tells the sender whether the current avatar takes
+// VRChat's native face tracking input, which decides where OutputAuto
+// sends. detected is unset when VRChat did not say; that counts as not
+// supported.
+func (s *Sender) SetNativeSupported(supported, detected bool) {
+	supported = supported && detected
+	s.mu.Lock()
+	changed := supported != s.nativeSupported
+	s.nativeSupported = supported
+	s.nativeDetected = detected
+	if changed {
+		// OutputAuto may have switched over: resend everything.
+		clear(s.last)
+		clear(s.lastNative)
+	}
+	s.mu.Unlock()
+	if changed {
+		s.logger.Info("Avatar native face tracking support changed", zap.Bool("supported", supported))
+	}
+}
+
+// nativeLocked reports whether mode feeds the native inputs for the current
+// avatar. Callers hold s.mu.
+func (s *Sender) nativeLocked(mode OutputMode) bool {
+	return mode == OutputNative || mode == OutputAuto && s.nativeSupported
+}
+
+// OutputStatus returns where the tracking data goes right now.
+func (s *Sender) OutputStatus() OutputStatus {
+	mode := s.OutputMode()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return OutputStatus{
+		Mode:            mode,
+		Native:          s.nativeLocked(mode),
+		NativeSupported: s.nativeSupported,
+		NativeDetected:  s.nativeDetected,
+		Eye:             s.status.EyeStatus() == adapter.Active,
+		Face:            s.status.ExpressionStatus() == adapter.Active,
+	}
+}
+
 // Send evaluates every relevant output against d and sends the changed
 // values, and every ResendInterval the unchanged ones too.
 func (s *Sender) Send(d *tracking.TrackingData) {
@@ -205,12 +266,9 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 			clear(s.lastNative)
 		}
 	}
-	if mode.parameters() {
+	native := s.nativeLocked(mode)
+	if !native {
 		for i, out := range s.outputs {
-			// Native mode sends the eye endpoints itself below.
-			if mode.native() && strings.HasPrefix(out.Address(), nativeEyePrefix) {
-				continue
-			}
 			msg, ok := out.Process(d)
 			if !ok {
 				continue
@@ -232,7 +290,7 @@ func (s *Sender) Send(d *tracking.TrackingData) {
 	// Only feed native tracking while a module is tracking, so an idle VRCFT
 	// does not override VRChat's own sources (e.g. Selfie Expression) with
 	// zeros.
-	if mode.native() {
+	if native {
 		if eye || expression {
 			messages = s.appendNative(messages, vrchat.FaceAddress, vrchat.EncodeFace(d))
 		} else {

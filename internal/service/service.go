@@ -120,9 +120,11 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 
 	s.query = oscquery.NewService(s.root)
 	s.query.OnAvatarChanged = func(info oscquery.AvatarInfo) {
+		s.sender.SetNativeSupported(info.FullFaceTracking, info.FullFaceTrackingDetected)
 		s.sender.SetDefinitions(info.Parameters)
 		listener.OnAvatarChanged(info)
 	}
+	s.query.OnFullFaceTracking = func(supported bool) { s.sender.SetNativeSupported(supported, true) }
 	s.query.OnForceRelevant = s.SetAllParametersRelevant
 	s.query.OnMessageReceived = func() { s.messagesIn.Add(1) }
 

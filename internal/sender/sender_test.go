@@ -134,6 +134,59 @@ func TestSendSkipsUnchangedNative(t *testing.T) {
 	}
 }
 
+func TestSendAutoFollowsAvatarSupport(t *testing.T) {
+	s, dispatched := newTestSender(t, &fakeStatus{eye: adapter.Active, expr: adapter.Active})
+	s.SetResendInterval(0)
+	s.SetOutputMode(OutputAuto)
+	s.SetDefinitions([]params.Definition{
+		{Address: "/avatar/parameters/v2/JawOpen", Name: "v2/JawOpen", Type: params.TypeFloat},
+		{Address: "/avatar/parameters/v2/EyeLeftX", Name: "v2/EyeLeftX", Type: params.TypeFloat},
+		{Address: "/avatar/parameters/v2/EyeLidLeft", Name: "v2/EyeLidLeft", Type: params.TypeFloat},
+		{Address: "/avatar/parameters/EyeTrackingActive", Name: "EyeTrackingActive", Type: params.TypeBool},
+	})
+	d := tracking.NewTrackingData()
+
+	// An avatar that did not report support gets its four parameters.
+	if st := s.OutputStatus(); st.Native || st.NativeSupported || st.NativeDetected || !st.Eye || !st.Face {
+		t.Fatalf("status = %+v", st)
+	}
+	if n := sendCount(s, dispatched, d); n != 4 {
+		t.Fatalf("parameter send emitted %d messages, want 4", n)
+	}
+
+	// Once it does: the face payload, gaze and eyelids, and nothing else.
+	s.SetNativeSupported(true, true)
+	if st := s.OutputStatus(); !st.Native || !st.NativeSupported || !st.NativeDetected {
+		t.Fatalf("status = %+v", st)
+	}
+	if n := sendCount(s, dispatched, d); n != 3 {
+		t.Fatalf("native send emitted %d messages, want 3", n)
+	}
+	if n := sendCount(s, dispatched, d); n != 0 {
+		t.Fatalf("unchanged native data re-sent %d messages", n)
+	}
+
+	// Back on an avatar without it, every parameter is sent again.
+	s.SetNativeSupported(false, true)
+	if st := s.OutputStatus(); st.Native || !st.NativeDetected {
+		t.Fatalf("status = %+v", st)
+	}
+	if n := sendCount(s, dispatched, d); n != 4 {
+		t.Fatalf("parameter send after the switch emitted %d messages, want 4", n)
+	}
+
+	// The fixed modes ignore what the avatar reports.
+	s.SetOutputMode(OutputNative)
+	if st := s.OutputStatus(); !st.Native || st.NativeSupported {
+		t.Fatalf("status = %+v", st)
+	}
+	s.SetNativeSupported(true, true)
+	s.SetOutputMode(OutputParameters)
+	if st := s.OutputStatus(); st.Native || !st.NativeSupported {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
 func TestSendResendsUnchangedValues(t *testing.T) {
 	defs := []params.Definition{
 		{Address: "/avatar/parameters/v2/JawOpen", Name: "v2/JawOpen", Type: params.TypeFloat},

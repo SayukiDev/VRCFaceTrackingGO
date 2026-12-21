@@ -4,7 +4,7 @@
 
 [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) を Go で再実装した、Windows・Linux・macOS 向けのアプリです。[Wails](https://wails.io) と Vue で作られています。
 
-トラッキングモジュールから目と顔のトラッキングを受け取り、OSC で VRChat に送ります。送り方は Unified Expressions (v2) のアバターパラメーター、VRChat のネイティブアイトラッキング、またはその両方から選べます。
+トラッキングモジュールから目と顔のトラッキングを受け取り、OSC で VRChat に送ります。送り方は Unified Expressions (v2) のアバターパラメーター、VRChat のネイティブトラッキングから選べ、アバターの対応に合わせて自動で切り替えることもできます。
 
 > [!WARNING]
 > 本プロジェクトは、元の VRCFaceTracking の忠実な再実装ではありません。元のロジックを参考にしつつ、独自の考え方で実装したバージョンです。そのため、動作や設定、モジュールの仕組みは元のものと異なります。

@@ -53,7 +53,22 @@ func TestAvatarNameFromOSCQuery(t *testing.T) {
 
 func TestAvatarNameMissing(t *testing.T) {
 	// Builds before 2026.4.1 have no /avatar/name.
-	if info := parseAvatar(t, ""); info.Name != unknownAvatar {
+	if info := parseAvatar(t, ""); info.Name != "" {
 		t.Fatalf("name = %q", info.Name)
+	}
+}
+
+func TestAvatarFullFaceTracking(t *testing.T) {
+	type result struct{ supported, detected bool }
+	for extra, want := range map[string]result{
+		`"avatarfullfacetracking": {"FULL_PATH": "/avatar/avatarfullfacetracking", "ACCESS": 1, "TYPE": "T", "VALUE": [true]},`:  {true, true},
+		`"avatarfullfacetracking": {"FULL_PATH": "/avatar/avatarfullfacetracking", "ACCESS": 1, "TYPE": "F", "VALUE": [false]},`: {false, true},
+		// Builds without native face tracking do not have the node.
+		"": {false, false},
+	} {
+		info := parseAvatar(t, extra)
+		if got := (result{info.FullFaceTracking, info.FullFaceTrackingDetected}); got != want {
+			t.Errorf("%s: got %+v, want %+v", extra, got, want)
+		}
 	}
 }

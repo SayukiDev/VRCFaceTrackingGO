@@ -5,6 +5,8 @@ export {
     DebugFrame,
     DebugInfo,
     DebugParameter,
+    OutputMode,
+    OutputStatus,
     ParameterStats,
     RecordingStatus
 } from "./models.js";

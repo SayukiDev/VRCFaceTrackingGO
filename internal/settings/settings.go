@@ -49,7 +49,7 @@ func Default() Settings {
 		SeedColor: DefaultSeedColor,
 		OSC:       osc.DefaultTarget(),
 		OSCMode:   osc.ModeOSCQuery,
-		Output:    sender.OutputParameters,
+		Output:    sender.OutputAuto,
 		Timing:    DefaultTiming(),
 		Mixer:     mixer.DefaultConfig(),
 	}
@@ -169,6 +169,10 @@ func (s *Settings) sanitize() []error {
 	if err := s.OSC.Validate(); err != nil {
 		errs = append(errs, fmt.Errorf("osc: %w", err))
 		s.OSC = def.OSC
+	}
+	// "both" was replaced by the automatic mode.
+	if s.Output == "both" {
+		s.Output = sender.OutputAuto
 	}
 	if !s.Output.Valid() {
 		errs = append(errs, fmt.Errorf("output: unknown mode %q", s.Output))

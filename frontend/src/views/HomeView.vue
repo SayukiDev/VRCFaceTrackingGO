@@ -9,6 +9,7 @@ import type * as service from '@go/internal/service'
 import { Mode as OscMode } from '@go/internal/osc'
 import type * as oscquery from '@go/internal/oscquery'
 import type * as sender from '@go/internal/sender'
+import { OutputMode } from '@go/internal/sender'
 import { Events, useBackendState, useEvent } from '../composables/useBackend'
 import InfoCard from '../components/InfoCard.vue'
 import ModuleCard from '../components/ModuleCard.vue'
@@ -71,13 +72,34 @@ async function reload() {
 
     <info-card :icon="Person24Regular">
       <div class="subtitle">{{ t('home.avatarStatus') }}</div>
-      <div v-if="osc?.mode === OscMode.ModeOSC"><n-text depth="3">{{ t('home.noAvatarDetection') }}</n-text></div>
+      <div v-if="osc?.mode === OscMode.ModeOSC">
+        <n-text depth="3">{{ t(osc.output.native ? 'home.noAvatarDetectionNative' : 'home.noAvatarDetection') }}</n-text>
+      </div>
       <template v-else>
-        <div><n-text depth="3">{{ avatar?.name ?? t('home.loading') }}</n-text></div>
-        <div><n-text depth="3">{{ avatar?.id ?? t('home.loading') }}</n-text></div>
+        <div><n-text depth="3">{{ avatar?.name || t('home.detecting') }}</n-text></div>
+        <div><n-text depth="3">{{ avatar?.id || t('home.detecting') }}</n-text></div>
       </template>
-      <template #aside>
+      <!-- Native output sends no avatar parameters, so their count says nothing. -->
+      <template v-if="osc?.output.native" #aside>
+        <div><n-text depth="3">{{ t('home.nativeOutput') }}</n-text></div>
+        <div>
+          <n-text depth="3">{{ t(osc.output.eye ? 'home.nativeEyeOn' : 'home.nativeEyeOff') }}</n-text>
+          <n-text depth="3"> · </n-text>
+          <n-text depth="3">{{ t(osc.output.face ? 'home.nativeFaceOn' : 'home.nativeFaceOff') }}</n-text>
+        </div>
+        <div v-if="!osc.output.nativeDetected">
+          <span class="dot" /><n-text depth="3">{{ t('home.nativeUndetected') }}</n-text>
+        </div>
+        <div v-else-if="!osc.output.nativeSupported">
+          <span class="dot" /><n-text depth="3">{{ t('home.nativeUnsupported') }}</n-text>
+        </div>
+      </template>
+      <template v-else #aside>
         <div><n-text depth="3">{{ t('home.parameters', { n: stats?.count ?? 0 }) }}</n-text></div>
+        <!-- Automatic falls back to the parameters until VRChat says more. -->
+        <div v-if="osc?.output.mode === OutputMode.OutputAuto && !osc.output.nativeDetected">
+          <n-text depth="3">{{ t('home.nativeUndetected') }}</n-text>
+        </div>
         <div v-if="(stats?.deprecated ?? 0) > 0">
           <span class="dot" /><n-text depth="3">{{ t('home.legacyParameters', { n: stats?.deprecated }) }}</n-text>
         </div>
