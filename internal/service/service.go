@@ -11,6 +11,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/chime"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/logging"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/mixer"
@@ -33,6 +34,7 @@ type Listener interface {
 	OnParametersChanged(stats sender.ParameterStats)
 	OnKeepChanged(keep bool)
 	OnOscStats(status OscStatus)
+	OnCalibrationChanged(state CalibrationState)
 }
 
 // Service owns every long-lived component of the application.
@@ -63,6 +65,12 @@ type Service struct {
 
 	// data holds the setting values of the modules and drivers.
 	data *moduledata.Store
+
+	calibration calibrationState
+	// playCue plays a calibration sound; nil plays none. cueFailed limits
+	// the report of a failure to one.
+	playCue   func(chime.Cue) error
+	cueFailed sync.Once
 
 	moduleConfigDirty atomic.Bool
 	// loading tracks the background module loads started by loadModules
@@ -97,6 +105,7 @@ func (s *Service) Start(ctx context.Context, listener Listener) error {
 	cfg := store.Get()
 
 	s.mixer = mixer.New(cfg.Mixer)
+	s.playCue = chime.Play
 	s.modules = manager.New(s.root, manager.DefaultDir(s.dataDir))
 	s.data = moduledata.New(moduledata.Dir(s.dataDir))
 	s.modules.Settings = s.storedModuleSettings

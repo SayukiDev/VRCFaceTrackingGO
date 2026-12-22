@@ -100,6 +100,7 @@ func (nopListener) OnAvatarChanged(oscquery.AvatarInfo)       {}
 func (nopListener) OnParametersChanged(sender.ParameterStats) {}
 func (nopListener) OnKeepChanged(bool)                        {}
 func (nopListener) OnOscStats(OscStatus)                      {}
+func (nopListener) OnCalibrationChanged(CalibrationState)     {}
 
 // moduleService returns the module handling part of a Service, without
 // the network side Start brings up, and its data folder. programs are the
@@ -138,7 +139,8 @@ func moduleService(t *testing.T, programs ...string) (*Service, string) {
 	s.modules = manager.New(zap.NewNop(), modDir)
 	s.data = moduledata.New(moduledata.Dir(dataDir))
 	s.modules.Settings = s.storedModuleSettings
-	s.router = router.New(zap.NewNop(), mixer.New(mixer.DefaultConfig()), s.modules)
+	s.mixer = mixer.New(mixer.DefaultConfig())
+	s.router = router.New(zap.NewNop(), s.mixer, s.modules)
 	s.modules.Scan(s.ctx)
 	s.router.Refresh()
 	return s, dataDir

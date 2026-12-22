@@ -88,6 +88,53 @@ func (s *Store) SaveSettings(id string, values map[string]any) error {
 	return os.Rename(tmp, path)
 }
 
+// ReadFile returns the content of one file in the data folder of id, or
+// nil if it does not exist. name must be a plain file name.
+func (s *Store) ReadFile(id, name string) ([]byte, error) {
+	path, err := s.file(id, name)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return raw, err
+}
+
+// WriteFile replaces one file in the data folder of id.
+func (s *Store) WriteFile(id, name string, data []byte) error {
+	path, err := s.file(id, name)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	// Write beside the file and rename, so a crash never leaves half a file.
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// file returns the path of name inside the data folder of id.
+func (s *Store) file(id, name string) (string, error) {
+	dir, err := s.folder(id)
+	if err != nil {
+		return "", err
+	}
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return "", fmt.Errorf("invalid file name %q", name)
+	}
+	return filepath.Join(dir, name), nil
+}
+
 // Remove deletes everything stored for id.
 func (s *Store) Remove(id string) error {
 	dir, err := s.folder(id)

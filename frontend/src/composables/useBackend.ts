@@ -26,4 +26,5 @@ export const Events = {
   oscStats: 'osc:stats',
   parameters: 'parameters:changed',
   keep: 'keep:changed',
+  calibration: 'calibration:changed',
 } as const

@@ -13,12 +13,13 @@ import (
 // Event names emitted to the frontend; keep in sync with
 // frontend/src/composables/useBackend.ts.
 const (
-	eventLog        = "log:line"
-	eventModules    = "modules:changed"
-	eventAvatar     = "avatar:changed"
-	eventOscStats   = "osc:stats"
-	eventParameters = "parameters:changed"
-	eventKeep       = "keep:changed"
+	eventLog         = "log:line"
+	eventModules     = "modules:changed"
+	eventAvatar      = "avatar:changed"
+	eventOscStats    = "osc:stats"
+	eventParameters  = "parameters:changed"
+	eventKeep        = "keep:changed"
+	eventCalibration = "calibration:changed"
 )
 
 // emitter implements service.Listener by emitting Wails events.
@@ -44,4 +45,8 @@ func (e *emitter) OnKeepChanged(keep bool) { e.app.Event.Emit(eventKeep, keep) }
 
 func (e *emitter) OnOscStats(status service.OscStatus) {
 	e.app.Event.Emit(eventOscStats, status)
+}
+
+func (e *emitter) OnCalibrationChanged(state service.CalibrationState) {
+	e.app.Event.Emit(eventCalibration, state)
 }

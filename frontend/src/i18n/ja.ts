@@ -133,16 +133,22 @@ const ja: typeof en = {
   },
   mutations: {
     names: {
+      'Calibration': 'キャリブレーション',
       'Parameter Adjustment': 'パラメータ調整',
       'Unified Correctors': 'Unified 補正',
       'Data Filter': 'データフィルタ',
     },
     descriptions: {
+      'Calibration': '録画したポーズを使って表情を補正します。',
       'Parameter Adjustment': 'VRCFaceTracking のパラメータの範囲を調整します。',
       'Unified Correctors': 'Unified Expressions に適合するようにデータを補正します。',
       'Data Filter': 'VRCFaceTracking の表情データに対する標準フィルタです。',
     },
     components: {
+      'Calibration Strength': '強さ',
+      'Calibration Eyes': '目',
+      'Calibration Brows': '眉',
+      'Calibration Mouth': '口と頬',
       'Reset Values': '値をリセット',
       'Adjust Per Parameter': 'パラメーターごとに調整',
       'MouthClosed/JawOpen Clamp': 'MouthClosed/JawOpen クランプ',
@@ -152,6 +158,125 @@ const ja: typeof en = {
       'Minimum Cutoff': '最小カットオフ',
       'Beta': 'ベータ',
       'Derivative Cutoff': '微分カットオフ',
+    },
+  },
+  calibration: {
+    open: 'キャリブレーションを開く',
+    status: '{total} ポーズ中 {n} ポーズを録画済み',
+    noModule: 'フェイストラッキングのモジュールが使われていません。',
+    notTracking: 'フェイストラッキングのデータを待っています。ヘッドセット側が配信中か確認してください。',
+    title: 'キャリブレーション',
+    module: 'モジュール: {name}',
+    intro:
+      '最初に「リラックスした顔」を録画し、続けて補正したいポーズを録画します。ポーズを作って「録画」を押し、録画が終わるまで保ってください。録画はモジュールごとに保存されます。',
+    record: '録画',
+    rerecord: '録画し直す',
+    cancel: '中止',
+    clear: 'このポーズを消す',
+    resetAll: 'すべて消す',
+    resetTitle: 'すべてのポーズを消す',
+    resetConfirm: '{name} で録画したポーズをすべて消しますか？',
+    close: '閉じる',
+    countdown: 'カウントダウン',
+    seconds: '秒',
+    sound: '音で知らせる',
+    neutralFirst: '先に「リラックスした顔」を録画してください。',
+    getReady: '準備してください',
+    recording: '録画中です。ポーズを保ってください。',
+    recorded: '録画済み',
+    notRecorded: '未録画',
+    saved: '「{name}」を録画しました',
+    groups: {
+      base: '基準',
+      mouth: '口',
+      eyes: '目',
+      brows: '眉',
+    },
+    poses: {
+      neutral: {
+        name: 'リラックスした顔',
+        guide: '正面を見て、眉と頬の力を抜きます。唇は軽く閉じ、歯は噛みしめません。まばたきは普段どおりで構いません。',
+      },
+      smileClosed: {
+        name: '口を閉じた微笑み',
+        guide: '軽く挨拶するときのように、口角を少し上げます。唇は閉じたまま歯を見せず、顎の力を抜きます。',
+      },
+      grin: {
+        name: '歯を見せた笑顔',
+        guide: '写真を撮るときのように、口角を横に引いて上げ、上の歯を見せます。上下の歯は近づけたまま、顎は動かしません。',
+      },
+      laugh: {
+        name: '口を開けた大笑い',
+        guide: '歯を見せた笑顔から顎を自然に下ろし、笑っている途中のように上下の歯をはっきり離します。頬を上げ、目は細めて構いません。声は出さずにそのまま保ちます。',
+      },
+      frown: {
+        name: '口角を下げる',
+        guide: '唇を軽く閉じ、拗ねたときのように左右の口角を下へ引きます。顎の力を抜き、うつむいたり、口を開けたり、唇を突き出したりしません。',
+      },
+      mouthDown: {
+        name: '口全体を下げる',
+        guide: '頭を動かさず唇を閉じたまま、上下の唇と左右の口角を一緒に下へ動かします。鼻の下を伸ばすつもりで、唇の線は水平に保ちます。口角だけを下げたり、口を開けたりしません。',
+      },
+      jawHalf: {
+        name: '口を半分開ける',
+        guide: '口角の力を抜き、小さく「あ」と言うように顎を半分ほど下ろします。笑ったり唇を突き出したりしません。',
+      },
+      jawOpen: {
+        name: '口を大きく開ける',
+        guide: '口角の力を抜き、無理のない範囲でゆっくり最大まで開けます。顎は中央に保ち、力を入れすぎません。',
+      },
+      mouthLeft: {
+        name: '口を左に寄せる',
+        guide: '唇を閉じて歯を見せず、口全体を自分から見て左へ寄せます。頭はまっすぐに保ちます。',
+      },
+      mouthRight: {
+        name: '口を右に寄せる',
+        guide: '唇を閉じて歯を見せず、口全体を自分から見て右へ寄せます。頭はまっすぐに保ちます。',
+      },
+      pucker: {
+        name: '唇を突き出す',
+        guide: '唇を閉じたまま、キスをするように前へ突き出します。口角を中央へ寄せ、顎の力を抜きます。「お」の形に開きません。',
+      },
+      cheekPuff: {
+        name: '両頬を膨らませる',
+        guide: '唇を軽く閉じ、両方の頬を同時に膨らませます。唇を突き出したり眉を上げたりしません。',
+      },
+      teeth: {
+        name: '歯を見せる（笑わない）',
+        guide: '上下の歯を近づけ、上唇を少し上げて下唇を下げ、前歯を見せます。口角は水平のまま上げません。',
+      },
+      lipTuck: {
+        name: '唇を巻き込む',
+        guide: '上下の唇を内側へ巻き込み、唇の赤い部分が細くなるまで軽く合わせます。唇は噛みません。',
+      },
+      tongueOut: {
+        name: '舌を出す',
+        guide: '口を少し開け、舌先をまっすぐ前へ唇の外まで出します。顎は左右に動かしません。舌をトラッキングしない機種では録画不要です。',
+      },
+      eyesClosed: {
+        name: '両目を閉じる',
+        guide: '眠るときのように両目を軽く閉じます。眉の力を抜き、強くつぶりません。先に録画を開始し、終わりの音が鳴るまで閉じたままにします。',
+      },
+      leftEyeClosed: {
+        name: '左目を閉じる',
+        guide: '自分から見て左の目を閉じ、右目は自然に開けておきます。口角はなるべく動かしません。',
+      },
+      rightEyeClosed: {
+        name: '右目を閉じる',
+        guide: '自分から見て右の目を閉じ、左目は自然に開けておきます。口角はなるべく動かしません。',
+      },
+      eyesWide: {
+        name: '目を見開く',
+        guide: '正面を見て、遠くの何かに気づいたときのように上まぶたを上げます。眉はなるべく上げません。',
+      },
+      browRaise: {
+        name: '眉を上げる',
+        guide: '驚いたときのように両方の眉を一緒に上げます。口の力を抜き、目は自然に開けておきます。',
+      },
+      browLower: {
+        name: '眉を寄せる',
+        guide: '考え込むときのように眉を中央へ寄せ、少し下げます。目を強く閉じません。',
+      },
     },
   },
   settings: {

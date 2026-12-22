@@ -45,6 +45,7 @@ func (s *Service) modulesChanged(mods []router.ModuleInfo) {
 	if !s.tracking() {
 		s.sender.SetKeep(false)
 	}
+	s.calibrationModulesChanged(mods)
 	s.listener.OnModulesChanged(mods)
 }
 

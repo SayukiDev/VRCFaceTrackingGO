@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/SayukiDev/VRCFaceTrackingGO/internal/calibration"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/manager"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/mixer"
 	"github.com/SayukiDev/VRCFaceTrackingGO/internal/osc"
@@ -36,6 +37,12 @@ type Settings struct {
 	// (every installed module, in file name order).
 	Modules []router.Config `json:"modules"`
 	Mixer   mixer.Config    `json:"mixer"`
+	// CalibrationCountdownSec is the time the user gets to make a pose
+	// before it is recorded; 0 records at once.
+	CalibrationCountdownSec int `json:"calibrationCountdownSec"`
+	// CalibrationSound plays a sound for every countdown second and when
+	// a recording starts and ends.
+	CalibrationSound bool `json:"calibrationSound"`
 	// Gremlin unlocks the risky settings in the UI.
 	Gremlin bool `json:"gremlin"`
 	// Debug switches on the debug page and the bookkeeping behind it.
@@ -52,6 +59,9 @@ func Default() Settings {
 		Output:    sender.OutputAuto,
 		Timing:    DefaultTiming(),
 		Mixer:     mixer.DefaultConfig(),
+
+		CalibrationCountdownSec: calibration.DefaultCountdown,
+		CalibrationSound:        true,
 	}
 }
 

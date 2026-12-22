@@ -134,16 +134,22 @@ export default {
   // labels (Jaw, Lip Suck, ...) are intentionally left untranslated.
   mutations: {
     names: {
+      'Calibration': 'Calibration',
       'Parameter Adjustment': 'Parameter Adjustment',
       'Unified Correctors': 'Unified Correctors',
       'Data Filter': 'Data Filter',
     } as Record<string, string>,
     descriptions: {
+      'Calibration': 'Corrects expressions using the poses you recorded.',
       'Parameter Adjustment': 'Adjust VRCFaceTracking Parameters.',
       'Unified Correctors': 'Processes data to conform to Unified Expressions.',
       'Data Filter': 'Default data filtering for VRCFaceTracking expressions.',
     } as Record<string, string>,
     components: {
+      'Calibration Strength': 'Strength',
+      'Calibration Eyes': 'Eyes',
+      'Calibration Brows': 'Eyebrows',
+      'Calibration Mouth': 'Mouth and cheeks',
       'Reset Values': 'Reset Values',
       'Adjust Per Parameter': 'Adjust Per Parameter',
       'MouthClosed/JawOpen Clamp': 'MouthClosed/JawOpen Clamp',
@@ -154,6 +160,125 @@ export default {
       'Beta': 'Beta',
       'Derivative Cutoff': 'Derivative Cutoff',
     } as Record<string, string>,
+  },
+  calibration: {
+    open: 'Open calibration',
+    status: '{n} of {total} poses recorded',
+    noModule: 'No face tracking module is in use.',
+    notTracking: 'Waiting for face tracking data. Check that the headset is streaming.',
+    title: 'Calibration',
+    module: 'Module: {name}',
+    intro:
+      'Record the relaxed face first, then any poses you want corrected. Make the pose, press Record and hold it until the recording ends. Each module keeps its own recordings.',
+    record: 'Record',
+    rerecord: 'Record again',
+    cancel: 'Cancel',
+    clear: 'Clear this pose',
+    resetAll: 'Clear all',
+    resetTitle: 'Clear all poses',
+    resetConfirm: 'Clear every pose recorded for {name}?',
+    close: 'Close',
+    countdown: 'Countdown',
+    seconds: 's',
+    sound: 'Sound cues',
+    neutralFirst: 'Record the relaxed face first.',
+    getReady: 'Get ready',
+    recording: 'Recording. Hold the pose.',
+    recorded: 'Recorded',
+    notRecorded: 'Not recorded',
+    saved: 'Recorded {name}',
+    groups: {
+      base: 'Baseline',
+      mouth: 'Mouth',
+      eyes: 'Eyes',
+      brows: 'Eyebrows',
+    },
+    poses: {
+      neutral: {
+        name: 'Relaxed face',
+        guide: 'Look straight ahead and relax your eyebrows and cheeks. Lips lightly together, teeth not clenched. Blink normally.',
+      },
+      smileClosed: {
+        name: 'Closed smile',
+        guide: 'Lift the corners of your mouth a little, as in a polite greeting. Lips together, no teeth, jaw relaxed.',
+      },
+      grin: {
+        name: 'Grin with teeth',
+        guide: 'Pull the corners of your mouth out and up and show your upper teeth, as for a photo. Keep your teeth close together and your jaw still.',
+      },
+      laugh: {
+        name: 'Open laugh',
+        guide: 'Grin with teeth, then let your jaw drop so the teeth clearly part, as in the middle of a laugh. Cheeks up; your eyes may narrow. Hold it without a sound.',
+      },
+      frown: {
+        name: 'Frown',
+        guide: 'Lips lightly together. Pull both corners of your mouth down, as if upset. Keep your jaw relaxed; do not lower your head, open your mouth or pout.',
+      },
+      mouthDown: {
+        name: 'Whole mouth down',
+        guide: 'Keep your head still and your lips together, and move both lips and both corners down together, as if lengthening the space under your nose. Keep the lip line level; do not frown or open your mouth.',
+      },
+      jawHalf: {
+        name: 'Mouth half open',
+        guide: 'Relax the corners of your mouth and lower your jaw halfway, as for a soft "ah". Do not smile or pout.',
+      },
+      jawOpen: {
+        name: 'Mouth wide open',
+        guide: 'Relax the corners of your mouth and slowly open as wide as is comfortable. Keep your jaw centred and do not strain.',
+      },
+      mouthLeft: {
+        name: 'Mouth to the left',
+        guide: 'Lips together, no teeth. Move your whole mouth to your own left and keep your head straight.',
+      },
+      mouthRight: {
+        name: 'Mouth to the right',
+        guide: 'Lips together, no teeth. Move your whole mouth to your own right and keep your head straight.',
+      },
+      pucker: {
+        name: 'Pucker',
+        guide: 'Lips together, pushed forward as for a kiss. Draw the corners in, relax your jaw, and do not open into an "o".',
+      },
+      cheekPuff: {
+        name: 'Puffed cheeks',
+        guide: 'Close your lips lightly and puff out both cheeks. Do not pucker or raise your eyebrows.',
+      },
+      teeth: {
+        name: 'Bare teeth, no smile',
+        guide: 'Teeth close together. Lift your upper lip a little and pull your lower lip down to show your front teeth. Keep the corners level.',
+      },
+      lipTuck: {
+        name: 'Lips tucked in',
+        guide: 'Roll both lips inwards and press them lightly together until the red of the lips narrows. Do not bite them.',
+      },
+      tongueOut: {
+        name: 'Tongue out',
+        guide: 'Open your mouth slightly and stick the tip of your tongue straight out past your lips. Keep your jaw centred. Skip this if your device does not track the tongue.',
+      },
+      eyesClosed: {
+        name: 'Both eyes closed',
+        guide: 'Close both eyes gently, as if about to sleep. Relax your eyebrows and do not squeeze. Start the recording first, then keep your eyes closed until you hear the finishing sound.',
+      },
+      leftEyeClosed: {
+        name: 'Left eye closed',
+        guide: 'Close your own left eye and leave the right one naturally open. Try not to move the corners of your mouth.',
+      },
+      rightEyeClosed: {
+        name: 'Right eye closed',
+        guide: 'Close your own right eye and leave the left one naturally open. Try not to move the corners of your mouth.',
+      },
+      eyesWide: {
+        name: 'Eyes wide',
+        guide: 'Look straight ahead and raise your upper eyelids, as if you suddenly noticed something far away. Try not to raise your eyebrows.',
+      },
+      browRaise: {
+        name: 'Eyebrows raised',
+        guide: 'Raise both eyebrows together, as if surprised. Mouth relaxed, eyes naturally open.',
+      },
+      browLower: {
+        name: 'Eyebrows lowered',
+        guide: 'Draw your eyebrows together and slightly down, as if thinking hard. Do not close your eyes tightly.',
+      },
+    } as Record<string, { name: string; guide: string }>,
   },
   settings: {
     theme: 'App theme',

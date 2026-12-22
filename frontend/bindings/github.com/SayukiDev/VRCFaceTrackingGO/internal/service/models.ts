@@ -16,6 +16,129 @@ import * as sender$0 from "../sender/models.js";
 import * as adapter$0 from "../../pkg/module/adapter/models.js";
 
 /**
+ * CalibrationPose is one pose and whether the user recorded it.
+ */
+export class CalibrationPose {
+    "id": string;
+
+    /**
+     * Regions are the face regions the pose corrects: "eyes", "brows"
+     * and "mouth". The neutral pose has none.
+     */
+    "regions": string[];
+    "recorded": boolean;
+
+    /** Creates a new CalibrationPose instance. */
+    constructor($$source: Partial<CalibrationPose> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("regions" in $$source)) {
+            this["regions"] = [];
+        }
+        if (!("recorded" in $$source)) {
+            this["recorded"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CalibrationPose instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CalibrationPose {
+        const $$createField1_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("regions" in $$parsedSource) {
+            $$parsedSource["regions"] = $$createField1_0($$parsedSource["regions"]);
+        }
+        return new CalibrationPose($$parsedSource as Partial<CalibrationPose>);
+    }
+}
+
+/**
+ * CalibrationState is everything the calibration UI shows.
+ */
+export class CalibrationState {
+    /**
+     * ModuleID and ModuleName are the module providing expressions, whose
+     * profile this is. Both are "" while there is none.
+     */
+    "moduleId": string;
+    "moduleName": string;
+
+    /**
+     * Tracking reports whether that module delivers data, without which
+     * nothing can be recorded.
+     */
+    "tracking": boolean;
+    "poses": CalibrationPose[];
+
+    /**
+     * Phase is "idle", "countdown" or "recording". Pose is the pose being
+     * recorded and Remaining the seconds of countdown left.
+     */
+    "phase": string;
+    "pose": string;
+    "remaining": number;
+
+    /**
+     * CountdownSec is the countdown before a recording; 0 records at once.
+     */
+    "countdownSec": number;
+
+    /**
+     * Sound reports whether recordings are accompanied by sounds.
+     */
+    "sound": boolean;
+
+    /** Creates a new CalibrationState instance. */
+    constructor($$source: Partial<CalibrationState> = {}) {
+        if (!("moduleId" in $$source)) {
+            this["moduleId"] = "";
+        }
+        if (!("moduleName" in $$source)) {
+            this["moduleName"] = "";
+        }
+        if (!("tracking" in $$source)) {
+            this["tracking"] = false;
+        }
+        if (!("poses" in $$source)) {
+            this["poses"] = [];
+        }
+        if (!("phase" in $$source)) {
+            this["phase"] = "";
+        }
+        if (!("pose" in $$source)) {
+            this["pose"] = "";
+        }
+        if (!("remaining" in $$source)) {
+            this["remaining"] = 0;
+        }
+        if (!("countdownSec" in $$source)) {
+            this["countdownSec"] = 0;
+        }
+        if (!("sound" in $$source)) {
+            this["sound"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CalibrationState instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CalibrationState {
+        const $$createField3_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("poses" in $$parsedSource) {
+            $$parsedSource["poses"] = $$createField3_0($$parsedSource["poses"]);
+        }
+        return new CalibrationState($$parsedSource as Partial<CalibrationState>);
+    }
+}
+
+/**
  * Driver describes an installed driver for the Modules page. A driver is
  * never loaded itself; its modules appear in the module catalog.
  */
@@ -100,7 +223,7 @@ export class Driver {
      */
     static createFrom($$source: any = {}): Driver {
         const $$createField7_0 = $$createType0;
-        const $$createField8_0 = $$createType2;
+        const $$createField8_0 = $$createType4;
         const $$createField10_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("icons" in $$parsedSource) {
@@ -171,7 +294,7 @@ export class OscStatus {
      * Creates a new OscStatus instance from a string or object.
      */
     static createFrom($$source: any = {}): OscStatus {
-        const $$createField8_0 = $$createType3;
+        const $$createField8_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("output" in $$parsedSource) {
             $$parsedSource["output"] = $$createField8_0($$parsedSource["output"]);
@@ -182,6 +305,8 @@ export class OscStatus {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = adapter$0.Setting.createFrom;
+const $$createType1 = CalibrationPose.createFrom;
 const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = sender$0.OutputStatus.createFrom;
+const $$createType3 = adapter$0.Setting.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = sender$0.OutputStatus.createFrom;

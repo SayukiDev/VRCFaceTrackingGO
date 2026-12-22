@@ -11,18 +11,20 @@ import (
 
 // Config is the persisted state of every built-in stage.
 type Config struct {
-	Enabled    bool             `json:"enabled"`
-	Adjustment AdjustmentConfig `json:"adjustment"`
-	Correctors CorrectorsConfig `json:"correctors"`
-	Filter     FilterConfig     `json:"filter"`
+	Enabled     bool              `json:"enabled"`
+	Calibration CalibrationConfig `json:"calibration"`
+	Adjustment  AdjustmentConfig  `json:"adjustment"`
+	Correctors  CorrectorsConfig  `json:"correctors"`
+	Filter      FilterConfig      `json:"filter"`
 }
 
 func DefaultConfig() Config {
 	return Config{
-		Enabled:    true,
-		Adjustment: DefaultAdjustmentConfig(),
-		Correctors: DefaultCorrectorsConfig(),
-		Filter:     DefaultFilterConfig(),
+		Enabled:     true,
+		Calibration: DefaultCalibrationConfig(),
+		Adjustment:  DefaultAdjustmentConfig(),
+		Correctors:  DefaultCorrectorsConfig(),
+		Filter:      DefaultFilterConfig(),
 	}
 }
 
@@ -46,19 +48,20 @@ type StageState struct {
 // Mixer owns the ordered list of stages and applies them to a private copy
 // of the incoming data. Every method is safe for concurrent use.
 type Mixer struct {
-	mu         sync.Mutex
-	enabled    bool
-	adjustment Adjustment
-	correctors Correctors
-	filter     Filter
-	stages     []Stage
-	buffer     *tracking.TrackingData
+	mu          sync.Mutex
+	enabled     bool
+	calibration Calibration
+	adjustment  Adjustment
+	correctors  Correctors
+	filter      Filter
+	stages      []Stage
+	buffer      *tracking.TrackingData
 }
 
 // New creates a mixer with the built-in stages, sorted by priority.
 func New(cfg Config) *Mixer {
 	m := &Mixer{buffer: tracking.NewTrackingData()}
-	m.stages = []Stage{&m.adjustment, &m.correctors, &m.filter}
+	m.stages = []Stage{&m.calibration, &m.adjustment, &m.correctors, &m.filter}
 	sort.SliceStable(m.stages, func(i, j int) bool {
 		return m.stages[i].Priority() < m.stages[j].Priority()
 	})
@@ -71,10 +74,11 @@ func (m *Mixer) Config() Config {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return Config{
-		Enabled:    m.enabled,
-		Adjustment: m.adjustment.AdjustmentConfig,
-		Correctors: m.correctors.CorrectorsConfig,
-		Filter:     m.filter.FilterConfig,
+		Enabled:     m.enabled,
+		Calibration: m.calibration.CalibrationConfig,
+		Adjustment:  m.adjustment.AdjustmentConfig,
+		Correctors:  m.correctors.CorrectorsConfig,
+		Filter:      m.filter.FilterConfig,
 	}
 }
 
@@ -83,9 +87,19 @@ func (m *Mixer) SetConfig(cfg Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.enabled = cfg.Enabled
+	m.calibration.CalibrationConfig = cfg.Calibration
 	m.adjustment.AdjustmentConfig = cfg.Adjustment
 	m.correctors.CorrectorsConfig = cfg.Correctors
 	m.filter.FilterConfig = cfg.Filter
+}
+
+// SetCalibration replaces the calibration model. Nil removes it, which
+// makes the calibration stage leave the data alone. The model must not be
+// changed afterwards.
+func (m *Mixer) SetCalibration(model *Model) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.calibration.model = model
 }
 
 func (m *Mixer) Enabled() bool {

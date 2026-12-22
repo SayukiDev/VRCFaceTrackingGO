@@ -60,6 +60,13 @@ the licenses that follow.
 - License: HTC license (full text below)
 - Used in: `modules/ViveStreaming`, rewritten in Go; the VIVE Streaming PC SDK libraries (`VS_PC_SDK.dll`, `RRServerManageAPI.dll`, `VSWPipeVarClient64U_MT.dll`) and the module icon are included unchanged.
 
+## Pinch
+
+- Source: https://github.com/Chinglem/Pinch
+- Copyright (c) 2026 Shen
+- License: MIT License (full text below)
+- Used in: `internal/calibration` and `internal/mixer/calibration.go`. The pose matching method is rewritten in Go on Unified Expressions; `internal/calibration/reference.json` is its `templates/standard.json` converted to Unified Expressions.
+
 ## Acknowledgements
 
 The following projects are referenced for tracking data layouts and

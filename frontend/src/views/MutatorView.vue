@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { NCard, NCollapseTransition, NIcon, NSwitch, NText } from 'naive-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { NButton, NCard, NCollapseTransition, NIcon, NSwitch, NText } from 'naive-ui'
 import { ChevronDown20Regular } from '@vicons/fluent'
-import { GetMutations, SetMutationActive } from '@go/app/app'
+import { GetCalibration, GetMutations, SetMutationActive } from '@go/app/app'
 import type * as mixer from '@go/internal/mixer'
+import type * as service from '@go/internal/service'
+import CalibrationDialog from '../components/CalibrationDialog.vue'
 import MutationComponent from '../components/MutationComponent.vue'
+import { Events, useBackendState } from '../composables/useBackend'
 import { useMutationText } from '../i18n'
 
+const { t } = useI18n()
 const { mutationName, mutationDescription } = useMutationText()
+
+// The calibration stage's card also opens the dialog its poses are
+// recorded in; this is the only way in.
+const CALIBRATION = 'Calibration'
+const calibration = useBackendState<service.CalibrationState | null>(GetCalibration, Events.calibration, null)
+const showCalibration = ref(false)
+const calibrationStatus = computed(() => {
+  const c = calibration.value
+  if (!c?.moduleId) return t('calibration.noModule')
+  const status = t('calibration.status', { n: c.poses.filter((p) => p.recorded).length, total: c.poses.length })
+  return `${status} · ${c.moduleName}`
+})
 
 const mutations = ref<mixer.StageState[]>([])
 
@@ -54,10 +71,17 @@ function setActive(m: mixer.StageState, v: boolean) {
       </div>
       <n-collapse-transition :show="expanded.has(m.name)">
         <div class="details">
+          <div v-if="m.name === CALIBRATION" class="calibration">
+            <n-text depth="3" class="status">{{ calibrationStatus }}</n-text>
+            <n-button size="small" type="primary" secondary @click="showCalibration = true">
+              {{ t('calibration.open') }}
+            </n-button>
+          </div>
           <mutation-component v-for="c in m.components" :key="c.name" :mutation="m.name" :component="c" @changed="load" />
         </div>
       </n-collapse-transition>
     </n-card>
+    <calibration-dialog :show="showCalibration" :state="calibration" @close="showCalibration = false" />
   </div>
 </template>
 
@@ -106,5 +130,18 @@ function setActive(m: mixer.StageState, v: boolean) {
 }
 .details {
   padding: 8px 8px 0;
+}
+.calibration {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  margin: 1px 0;
+  border-radius: 4px;
+  background: var(--md-sys-color-surface-container);
+}
+.calibration .status {
+  flex: 1;
+  min-width: 0;
 }
 </style>
